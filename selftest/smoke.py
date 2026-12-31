@@ -177,6 +177,14 @@ def main() -> int:
             return 2
         env = os.environ.copy()
         env.setdefault("TOOLKIT_ROOT", str(ROOT))
+        # tools.toml 的 app.proxy_env 会给没有代理变量的环境补 http(s)_proxy；
+        # 让 curl/靶站工具对回环地址绕过代理（对齐有 NO_PROXY 的本地环境）。
+        no_proxy = env.get("NO_PROXY") or env.get("no_proxy") or ""
+        parts = [p.strip() for p in no_proxy.split(",") if p.strip()]
+        for host in ("127.0.0.1", "localhost", "::1"):
+            if host not in parts:
+                parts.append(host)
+        env["NO_PROXY"] = env["no_proxy"] = ",".join(parts)
         procs.append(subprocess.Popen(
             toolkit_cmd() + ["--no-browser", "--port", str(tp)],
             cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT,
