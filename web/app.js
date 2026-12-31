@@ -929,7 +929,7 @@ function scrollActiveTab() {
   if (at && at.scrollIntoView) at.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
-const elapsedText = (r) => (r.status === 'running' || (r.elapsed || 0) > 0) ? `${Number(r.elapsed || 0).toFixed(1)}s` : '';
+const elapsedText = (r) => (r.status === 'running' || (r.elapsed || 0) > 0) ? `${Number(r.elapsed || 0).toFixed(1)} 秒` : '';
 function tabIconHtml(r) {
   const t = S.tools.find(x => x.id === r.toolId);
   return svg(toolIconName(t || { category: undefined, id: r.toolId }));
@@ -1022,7 +1022,7 @@ async function poll(r) {
     r.status = p.status; r.rc = p.rc; r.elapsed = p.elapsed;
     updateTabElapsed(r);
     if (p.status === 'running') {
-      if (r.id === S.active) { $('stat').textContent = `${p.status} · ${p.elapsed}s`; $('stat').className = 'stat'; }
+      if (r.id === S.active) { $('stat').textContent = `${statusLabel(p.status)} · ${p.elapsed} 秒`; $('stat').className = 'stat'; }
       setTimeout(() => poll(r), r.idle > 8 ? 1200 : 280);
       return;
     }
@@ -1044,7 +1044,7 @@ function finish(r) {
 
 function syncRunbar(r) {
   $('stopBtn').disabled = !(r && r.status === 'running');
-  $('stat').textContent = r ? `${r.status}${r.rc != null ? ' (rc=' + r.rc + ')' : ''} · ${r.elapsed}s` : '';
+  $('stat').textContent = r ? `${statusLabel(r.status)}${r.rc != null ? ' · 退出码 ' + r.rc : ''} · ${r.elapsed} 秒` : '';
   const cls = ['stat'];
   if (r && r.status === 'done') cls.push('stat-ok');
   else if (r && ['failed', 'error', 'killed'].includes(r.status)) cls.push('stat-err');
@@ -1349,16 +1349,16 @@ function renderHist() {
     ic.innerHTML = svg(toolIconName(t));
     top.appendChild(ic);
     top.appendChild(el('span', 'hname', h.title || h.tool_id || '任务'));
-    const st = el('span', 'status-badge ' + (h.status || ''), (h.rc != null ? 'rc=' + h.rc + ' · ' : '') + statusLabel(h.status));
+    const st = el('span', 'status-badge ' + (h.status || ''), (h.rc != null ? '退出码 ' + h.rc + ' · ' : '') + statusLabel(h.status));
     top.appendChild(st);
-    const ts = h.started ? new Date(h.started * 1000).toLocaleString() : '—';
+    const ts = h.started ? new Date(h.started * 1000).toLocaleString('zh-CN', { hour12: false }) : '—';
     top.appendChild(el('span', 'htime', ts));
     row.appendChild(top);
     row.appendChild(el('div', 'hcmd', h.cmdline || '（无命令行）'));
     const meta = el('div', 'hmeta');
     const targetM = (h.cmdline || '').match(/https?:\/\/[^\s'"]+/);
     if (targetM) meta.appendChild(el('span', 'hmeta-item', '目标 ' + targetM[0]));
-    if (h.elapsed != null) meta.appendChild(el('span', 'hmeta-item', '耗时 ' + Number(h.elapsed).toFixed(1) + 's'));
+    if (h.elapsed != null) meta.appendChild(el('span', 'hmeta-item', '耗时 ' + Number(h.elapsed).toFixed(1) + ' 秒'));
     if (h.lines != null) meta.appendChild(el('span', 'hmeta-item', h.lines + ' 行'));
     if (h.cwd) meta.appendChild(el('span', 'hmeta-item', h.cwd));
     row.appendChild(meta);
@@ -1420,9 +1420,9 @@ function updateAbout() {
 function formatUptime(sec) {
   sec = Math.max(0, Math.floor(sec));
   const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
-  if (h > 0) return `${h}h ${m}m ${s}s`;
-  if (m > 0) return `${m}m ${s}s`;
-  return `${s}s`;
+  if (h > 0) return `${h} 小时 ${m} 分 ${s} 秒`;
+  if (m > 0) return `${m} 分 ${s} 秒`;
+  return `${s} 秒`;
 }
 function syncSettingsUI() {
   const p = S.prefs;

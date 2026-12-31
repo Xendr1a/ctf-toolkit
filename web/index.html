@@ -14,7 +14,7 @@
       <span class="brand-logo" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.2-2.9 7.2-7 9-4.1-1.8-7-4.8-7-9V6z"/><path d="M9 11l2 2 4-4"/></svg>
       </span>
-      <span class="brand-text"><b id="title">CTF Toolkit</b><small>Security Workbench</small></span>
+      <span class="brand-text"><b id="title">CTF Toolkit</b><small>安全工作台</small></span>
       <button id="sidebarToggle" class="icon-btn" type="button" data-tip="折叠侧栏" aria-label="折叠侧栏">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
       </button>
@@ -204,23 +204,23 @@
     </nav>
     <div class="settings-panels">
       <section class="settings-panel" data-group="appearance">
-        <div class="panel-title">Appearance</div>
+        <div class="panel-title">外观</div>
         <div class="set-row">
           <div class="set-info"><div class="set-name">界面密度</div><div class="set-desc">紧凑模式容纳更多信息；舒适模式增大控件与列表间距。</div></div>
           <div class="set-ctrl"><select id="setDensity" aria-label="界面密度"><option value="compact">紧凑</option><option value="comfortable">舒适</option></select></div>
         </div>
         <div class="set-row">
-          <div class="set-info"><div class="set-name">默认折叠侧栏</div><div class="set-desc">只保留图标导航；小窗口（宽度 &lt; 1100px）会自动折叠，可随时手动展开。</div></div>
+          <div class="set-info"><div class="set-name">默认折叠侧栏</div><div class="set-desc">只保留图标导航；窗口宽度小于 1100 像素时会自动折叠，可随时手动展开。</div></div>
           <div class="set-ctrl"><input type="checkbox" id="setSidebarCollapsed" aria-label="默认折叠侧栏"></div>
         </div>
         <div class="set-row">
-          <div class="set-info"><div class="set-name">减少动效</div><div class="set-desc">关闭界面过渡动画（系统 prefers-reduced-motion 同样生效）。</div></div>
+          <div class="set-info"><div class="set-name">减少动效</div><div class="set-desc">关闭界面过渡动画（系统「减少动态效果」设置同样生效）。</div></div>
           <div class="set-ctrl"><input type="checkbox" id="setReduceMotion" aria-label="减少动效"></div>
         </div>
       </section>
 
       <section class="settings-panel hidden" data-group="terminal">
-        <div class="panel-title">Terminal</div>
+        <div class="panel-title">终端</div>
         <div class="set-row">
           <div class="set-info"><div class="set-name">终端字号</div><div class="set-desc">仅影响输出区域与命令/等宽文本。</div></div>
           <div class="set-ctrl"><input type="range" id="setTermFontSize" min="11" max="18" step="0.5" aria-label="终端字号"><span class="range-val" id="setTermFontSizeVal">12.5px</span></div>
@@ -230,8 +230,8 @@
           <div class="set-ctrl"><input type="range" id="setTermLineHeight" min="1.3" max="2" step="0.05" aria-label="终端行高"><span class="range-val" id="setTermLineHeightVal">1.60</span></div>
         </div>
         <div class="set-row">
-          <div class="set-info"><div class="set-name">终端字体</div><div class="set-desc">离线字体栈：本机有 JetBrains Mono 时优先使用，否则回退系统等宽。</div></div>
-          <div class="set-ctrl"><select id="setTermFont" aria-label="终端字体"><option value="jetbrains">JetBrains Mono / 等宽</option><option value="system">系统等宽 (monospace)</option></select></div>
+          <div class="set-info"><div class="set-name">终端字体</div><div class="set-desc">离线字体栈：本机安装 JetBrains Mono 时优先使用，否则回退系统等宽字体。</div></div>
+          <div class="set-ctrl"><select id="setTermFont" aria-label="终端字体"><option value="jetbrains">JetBrains Mono / 等宽字体</option><option value="system">系统等宽字体</option></select></div>
         </div>
         <div class="set-row">
           <div class="set-info"><div class="set-name">自动滚动</div><div class="set-desc">新输出到达时跟随到底部；手动向上滚动时暂停，回到底部自动恢复。</div></div>
@@ -247,9 +247,9 @@ $ tool --flag value</pre>
       </section>
 
       <section class="settings-panel hidden" data-group="general">
-        <div class="panel-title">General</div>
+        <div class="panel-title">通用</div>
         <div class="set-row">
-          <div class="set-info"><div class="set-name">记住上次工作目录</div><div class="set-desc">启动时自动填入上次运行使用的工作目录（保存在本机 localStorage）。</div></div>
+          <div class="set-info"><div class="set-name">记住上次工作目录</div><div class="set-desc">启动时自动填入上次运行使用的工作目录（保存在本机浏览器本地）。</div></div>
           <div class="set-ctrl"><input type="checkbox" id="setRememberCwd" aria-label="记住上次工作目录"></div>
         </div>
         <div class="set-row">
@@ -259,7 +259,7 @@ $ tool --flag value</pre>
       </section>
 
       <section class="settings-panel hidden" data-group="storage">
-        <div class="panel-title">Storage</div>
+        <div class="panel-title">存储</div>
         <div class="set-row">
           <div class="set-info"><div class="set-name">收藏工具</div><div class="set-desc">当前已收藏 <b id="setFavCount">0</b> 个工具。</div></div>
           <div class="set-ctrl"><button class="btn sm" type="button" id="clearFavs">清除收藏</button></div>
@@ -269,7 +269,7 @@ $ tool --flag value</pre>
           <div class="set-ctrl"><button class="btn sm" type="button" id="clearRecents">清除记录</button></div>
         </div>
         <div class="set-row">
-          <div class="set-info"><div class="set-name">历史任务</div><div class="set-desc">后端 history.jsonl 当前保留 <b id="setHistCount">0</b> 条记录；由后端磁盘日志管理，不在此清除。</div></div>
+          <div class="set-info"><div class="set-name">历史任务</div><div class="set-desc">后端历史文件 history.jsonl 当前保留 <b id="setHistCount">0</b> 条记录；由后端磁盘日志管理，不在此清除。</div></div>
           <div class="set-ctrl"><span class="meta-mono">只读</span></div>
         </div>
         <div class="set-row">
@@ -279,7 +279,7 @@ $ tool --flag value</pre>
       </section>
 
       <section class="settings-panel hidden" data-group="about">
-        <div class="panel-title">About</div>
+        <div class="panel-title">关于</div>
         <dl class="about-grid">
           <dt>应用</dt><dd id="aboutTitle">CTF Toolkit</dd>
           <dt>版本</dt><dd>1.0.0</dd>
@@ -291,7 +291,7 @@ $ tool --flag value</pre>
           <dt>仓库根目录</dt><dd id="aboutRoot">—</dd>
           <dt>默认工作目录</dt><dd id="aboutWorkdir">—</dd>
           <dt>字典目录</dt><dd id="aboutWordlists">—</dd>
-          <dt>当前后端 cwd</dt><dd id="aboutCwd">—</dd>
+          <dt>当前后端工作目录</dt><dd id="aboutCwd">—</dd>
           <dt>历史记录数</dt><dd id="aboutHistory">—</dd>
         </dl>
       </section>
