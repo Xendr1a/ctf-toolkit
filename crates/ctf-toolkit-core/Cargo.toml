@@ -1,0 +1,21 @@
+[package]
+name = "ctf-toolkit-core"
+version = "1.0.0"
+edition = "2021"
+description = "ctf-toolkit 核心库：注册表、命令拼装、进程运行器、HTTP API、题目脚手架"
+
+[dependencies]
+axum = "0.8"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync", "io-util"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+toml = { version = "0.8", features = ["preserve_order"] }
+regex = "1"
+libc = "0.2"
+# 注：shlex crate 与 Python shlex 在 # 注释、\r 空白、反斜杠转义换行上不一致，
+# assemble.rs 里按 Python 3.14 shlex 状态机逐条对齐（shell_quote/shell_split）。
+
+[dev-dependencies]
+tempfile = "3"
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"

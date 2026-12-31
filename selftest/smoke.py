@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""端到端自测：起一个本地 PHP 靶站，然后通过 toolkit 的 HTTP API 把几条常用链路真跑一遍。
+"""端到端自测：起一个本地 PHP 靶站，然后通过 ctf-toolkit 的 HTTP API 把几条常用链路真跑一遍。
 
-  python3 selftest/smoke.py            # 自己起 toolkit（8788）＋靶站（8899）
-  python3 selftest/smoke.py --port 8787  # 打到已经在跑的实例
+  python3 selftest/smoke.py                 # 自己起 toolkit（8788）＋靶站（8899），跑全部 6 个 case
+  python3 selftest/smoke.py --port 8787     # 打到已经在跑的实例
+  python3 selftest/smoke.py --only curl,shell   # 只跑指定工具对应的 case
+  python3 selftest/smoke.py --ci            # CI 子集（curl + shell，只需 php-cli 与 curl）
 
 每一步都断言真实输出，结果打表格。全部通过返回 0。
 """
@@ -11,7 +13,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import shutil
 import socket
 import subprocess
 import sys
@@ -22,6 +23,24 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "selftest" / "www"
+
+
+def toolkit_cmd() -> list[str]:
+    """找到 ctf-toolkit 二进制：CTF_TOOLKIT_BIN → target/release → target/debug → src-tauri/target。"""
+    env_bin = os.environ.get("CTF_TOOLKIT_BIN")
+    cands: list[Path] = []
+    if env_bin:
+        cands.append(Path(env_bin))
+    cands += [
+        ROOT / "target" / "release" / "ctf-toolkit",
+        ROOT / "target" / "debug" / "ctf-toolkit",
+        ROOT / "src-tauri" / "target" / "release" / "ctf-toolkit",
+        ROOT / "src-tauri" / "target" / "debug" / "ctf-toolkit",
+    ]
+    for c in cands:
+        if c.is_file() and os.access(c, os.X_OK):
+            return [str(c)]
+    raise SystemExit("找不到 ctf-toolkit 二进制；先运行 cargo build --release（或设置 CTF_TOOLKIT_BIN）")
 
 
 def free(port: int) -> bool:
@@ -69,14 +88,14 @@ def run_tool(port: int, tool: str, values: list, extra: str, target: str, cwd: s
 CASES = []
 
 
-def case(name):
+def case(name, tool_id):
     def deco(fn):
-        CASES.append((name, fn))
+        CASES.append((name, tool_id, fn))
         return fn
     return deco
 
 
-@case("curl 打靶页")
+@case("curl 打靶页", "curl")
 def t_curl(p, tgt, cwd):
     out, st, cmd = run_tool(p, "curl", [f"{tgt}/?id=1", "", "", "", "", "", "1", "1", "1", "1"], "", "", cwd, 60)
     assert st == "done", f"状态 {st}"
@@ -84,7 +103,7 @@ def t_curl(p, tgt, cwd):
     return cmd
 
 
-@case("whatweb 指纹")
+@case("whatweb 指纹", "whatweb")
 def t_whatweb(p, tgt, cwd):
     out, st, cmd = run_tool(p, "whatweb", [f"{tgt}/", "", "", "1"], "", "", cwd, 90)
     assert st == "done", f"状态 {st}"
@@ -92,7 +111,7 @@ def t_whatweb(p, tgt, cwd):
     return cmd
 
 
-@case("ffuf 目录爆破")
+@case("ffuf 目录爆破", "ffuf")
 def t_ffuf(p, tgt, cwd):
     out, st, cmd = run_tool(p, "ffuf", [f"{tgt}/FUZZ", "wordlists/common.txt", "", "", "", "",
                                        "", "200,301,302,403", "php", "40", "", "1"], "", "", cwd, 180)
@@ -101,7 +120,7 @@ def t_ffuf(p, tgt, cwd):
     return cmd
 
 
-@case("sqlmap 注入取证")
+@case("sqlmap 注入取证", "sqlmap")
 def t_sqlmap(p, tgt, cwd):
     out, st, cmd = run_tool(p, "sqlmap", [f"{tgt}/?id=1", "", "", "", "", "sqlite", "1", "1", "", "", "4",
                                           "", "1", "1"], "--tables --flush-session", "", cwd, 240)
@@ -110,7 +129,7 @@ def t_sqlmap(p, tgt, cwd):
     return cmd
 
 
-@case("phpggc 列链")
+@case("phpggc 列链", "phpggc")
 def t_phpggc(p, tgt, cwd):
     out, st, cmd = run_tool(p, "phpggc", ["1", "", "", "", "", "", ""], "", "", cwd, 90)
     assert st == "done", f"状态 {st}"
@@ -118,7 +137,7 @@ def t_phpggc(p, tgt, cwd):
     return cmd
 
 
-@case("shell 自由命令")
+@case("shell 自由命令", "shell")
 def t_shell(p, tgt, cwd):
     out, st, cmd = run_tool(p, "shell", [f"curl -s -o /dev/null -w '%{{http_code}}' {tgt}/"], "", "", cwd, 60)
     assert st == "done" and "200" in out, out[-300:]
@@ -129,7 +148,25 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=0, help="已在跑的 toolkit 端口；不填则自己起一个")
     ap.add_argument("--keep", action="store_true", help="跑完不关靶站/toolkit")
+    ap.add_argument("--only", default="", help="只跑指定工具的 case（逗号分隔：curl,whatweb,ffuf,sqlmap,phpggc,shell）")
+    ap.add_argument("--ci", action="store_true", help="CI 子集：等价于 --only curl,shell")
     a = ap.parse_args()
+
+    only_raw = a.only.strip()
+    if a.ci and not only_raw:
+        only_raw = "curl,shell"
+    selected = CASES
+    if only_raw:
+        wanted = {x.strip() for x in only_raw.split(",") if x.strip()}
+        known = {tool for _, tool, _ in CASES}
+        unknown = sorted(wanted - known)
+        if unknown:
+            print(f"未知 --only 工具: {', '.join(unknown)}（可选: {', '.join(sorted(known))}）")
+            return 2
+        selected = [c for c in CASES if c[1] in wanted]
+        if not selected:
+            print("--only 没有匹配到任何 case")
+            return 2
 
     procs = []
     tp = a.port
@@ -138,8 +175,12 @@ def main() -> int:
         if not free(tp):
             print(f"端口 {tp} 被占用，用 --port 指定已有实例")
             return 2
-        procs.append(subprocess.Popen([sys.executable, str(ROOT / "toolkit.py"), "--no-browser", "--port", str(tp)],
-                                      cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT))
+        env = os.environ.copy()
+        env.setdefault("TOOLKIT_ROOT", str(ROOT))
+        procs.append(subprocess.Popen(
+            toolkit_cmd() + ["--no-browser", "--port", str(tp)],
+            cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT,
+        ))
         if not wait_port(tp):
             print("toolkit 没起来")
             return 2
@@ -156,7 +197,7 @@ def main() -> int:
 
     ok = 0
     print(f"toolkit :{tp}   靶站 {tgt}\n" + "─" * 70)
-    for name, fn in CASES:
+    for name, _tool, fn in selected:
         t0 = time.time()
         try:
             cmd = fn(tp, tgt, cwd)
@@ -165,7 +206,7 @@ def main() -> int:
         except AssertionError as e:
             print(f"  ✗ {name:<16} {time.time()-t0:5.1f}s  {e}")
     print("─" * 70)
-    print(f"{ok}/{len(CASES)} 通过")
+    print(f"{ok}/{len(selected)} 通过")
 
     if not a.keep:
         for p_ in procs:
@@ -175,7 +216,7 @@ def main() -> int:
                 p_.wait(5)
             except subprocess.TimeoutExpired:
                 p_.kill()
-    return 0 if ok == len(CASES) else 1
+    return 0 if ok == len(selected) else 1
 
 
 if __name__ == "__main__":

@@ -1,7 +1,25 @@
 #!/usr/bin/env bash
-# toolkit —— 启动 ctf-toolkit 的本地 Web 界面
-# 用法: toolkit [--port 8787] [--no-browser]
+# toolkit —— 启动 ctf-toolkit（Rust 单二进制）的本地 Web 界面 / 子命令入口
+# 用法: toolkit [--port 8787] [--no-browser] [--host H] [--allow-remote]
+#       toolkit new-challenge <name> --cat pwn|web|crypto|misc|reverse [--dest DIR]
+#       toolkit test-challenge <dir> [--timeout 300]
 set -euo pipefail
 self="$(readlink -f "${BASH_SOURCE[0]}")"
 root="$(dirname "$(dirname "$self")")"
-exec python3 "$root/toolkit.py" "$@"
+
+if [ -n "${CTF_TOOLKIT_BIN:-}" ] && [ -x "${CTF_TOOLKIT_BIN}" ]; then
+  exec "${CTF_TOOLKIT_BIN}" "$@"
+fi
+
+for cand in \
+  "$root/target/release/ctf-toolkit" \
+  "$root/src-tauri/target/release/ctf-toolkit" \
+  "$root/target/debug/ctf-toolkit" \
+  "$root/src-tauri/target/debug/ctf-toolkit"; do
+  if [ -x "$cand" ]; then
+    exec "$cand" "$@"
+  fi
+done
+
+echo "ctf-toolkit 二进制未构建：先运行 cargo build --release" >&2
+exit 127
