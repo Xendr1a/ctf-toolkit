@@ -17,21 +17,37 @@
 
 ## 界面
 
-主界面：顶部「目标」自动填充主字段，中间是工具参数与命令预览，输出实时流回底部。
+Modern Security Workbench：石墨灰 + 柔和靛蓝的低饱和深色工作台。左侧工具导航（搜索、收藏、最近使用、可折叠分类、历史与设置入口，可折叠为图标栏）；顶部全局上下文栏（目标、工作目录、当前工具面包屑、运行状态）；中间工具配置（必填/可选标记、高级参数默认折叠、预设 chips、附加参数、命令预览）；右侧多任务标签与等宽终端（流式输出、查找高亮、自动滚动暂停/回到底部、换行、复制、导出、清空确认）。界面无外部字体/CDN 依赖，仍由单文件经典脚本 `web/app.js` 驱动，无构建步骤。
+
+主界面：目标框自动填充主字段，命令预览与后端拼装规则一致，真实工具输出流式回到底部终端。
 
 ![主界面](docs/images/toolkit-main.png)
 
-多任务：每个 run 一个标签，独立轮询与缓冲；点 × 关闭，运行中的会先停止。
+多任务：每个 run 一个标签（工具名 + 短 id + 状态 + 耗时），独立轮询/缓冲/输出隔离；点 × 关闭，运行中的会先停止。
 
 ![多任务标签](docs/images/toolkit-tabs.png)
 
-历史记录：按工具/命令搜索，点一条即回放为标签。
+历史记录抽屉：打开时重新拉取历史，按工具/命令/目标搜索，分页加载；点一条即回放为标签。
 
 ![历史记录](docs/images/toolkit-history.png)
 
-内嵌的离线 CyberChef：编解码、哈希、加解密，不联网。
+设置对话框：Appearance / Terminal / General / Storage / About 五组真实可用项——界面密度、侧栏折叠、减少动效、终端字号/行高/字体、换行、自动滚动、记住工作目录/上次工具、清除收藏/最近使用/重置偏好；全部持久化到 localStorage。
 
-![离线 CyberChef](docs/images/toolkit-chef.png)
+![设置](docs/images/toolkit-settings.png)
+
+离线 CyberChef：`vendor/` 已拉取时内嵌显示；未拉取时给出可重试的降级提示，不影响其它工具与运行栏。
+
+![离线 CyberChef 降级提示](docs/images/toolkit-chef.png)
+
+响应式：1280×720 / 1366×768 / 1920×1080 与小窗 960×600 均无横向溢出；小窗自动折叠侧栏，配置区与终端保持并排（960×600 实例）。
+
+![960×600 小窗](docs/images/toolkit-responsive-960x600.png)
+
+Tauri 桌面模式：同一 release 二进制无参数启动，窗口加载同一套界面（Xvfb 实拍）。
+
+![Tauri 桌面窗口](docs/images/tauri-desktop.png)
+
+视觉验收记录与改前/改后对比截图见 [`docs/images/ui-review/README.md`](docs/images/ui-review/README.md)。
 
 ## 安装与启动
 
