@@ -502,7 +502,10 @@ case "$all" in
     if [ -n "$UPMODE" ]; then
       if [ "$UPMODE" = "timeout" ]; then exec sleep 5; fi
     fi
-    sleep 0.3
+    if [ -n "$ACKFILE" ]; then
+      i=0
+      while [ ! -f "$ACKFILE" ] && [ "$i" -lt 500 ]; do sleep 0.01; i=$((i + 1)); done
+    fi
     exit "${UP_RC:-0}"
     ;;
   *" down "*)
@@ -692,11 +695,13 @@ fn test_challenge_v2_success_with_port_and_teardown() {
     fs::write(p.join("flag.txt"), "flag{from_file}\n").unwrap();
     let flagfile = fe.faux.join("flag.txt");
     let portfile = fe.faux.join("port.txt");
+    let ackfile = fe.faux.join("ack.txt");
     let upfile = fe.faux.join("up.txt");
     let downfile = fe.faux.join("down.txt");
     env.insert("FLAG".into(), "flag{from_env}".into());
     env.insert("FLAGFILE".into(), flagfile.to_string_lossy().into_owned());
     env.insert("PORTFILE".into(), portfile.to_string_lossy().into_owned());
+    env.insert("ACKFILE".into(), ackfile.to_string_lossy().into_owned());
     env.insert("UPFILE".into(), upfile.to_string_lossy().into_owned());
     env.insert("DOWNFILE".into(), downfile.to_string_lossy().into_owned());
 
@@ -706,10 +711,16 @@ fn test_challenge_v2_success_with_port_and_teardown() {
     let env_t = env.clone();
     let project_abs = p.clone();
     let portfile_t = portfile.clone();
+    let ackfile_t = ackfile.clone();
     let handle = std::thread::spawn(move || run_cli(&argv, &root, &cwd, &env_t));
-    // 等假 docker 写出 HOST_PORT 后在测试里绑监听端口
+    // 等假 docker 写出 HOST_PORT 后在测试里绑监听端口；绑定后写 ACKFILE 放行假 docker 退出
+    let wait_start = Instant::now();
     let mut host_port: Option<u16> = None;
-    for _ in 0..300 {
+    while host_port.is_none() {
+        assert!(
+            wait_start.elapsed() < Duration::from_secs(5),
+            "假 docker 未在 5s 内写出 HOST_PORT"
+        );
         if let Ok(txt) = fs::read_to_string(&portfile_t) {
             if let Ok(port) = txt.trim().parse::<u16>() {
                 host_port = Some(port);
@@ -718,8 +729,9 @@ fn test_challenge_v2_success_with_port_and_teardown() {
         }
         std::thread::sleep(Duration::from_millis(10));
     }
-    let host_port = host_port.expect("假 docker 未写出 HOST_PORT");
+    let host_port = host_port.unwrap();
     let listener = std::net::TcpListener::bind(("127.0.0.1", host_port)).expect("绑定监听端口");
+    fs::write(&ackfile_t, "bound\n").unwrap();
     let (code, out, err) = handle.join().unwrap();
     drop(listener);
     assert_eq!(code, 0, "out={}\nerr={}", out, err);

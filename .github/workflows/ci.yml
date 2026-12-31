@@ -73,9 +73,15 @@ jobs:
           env PATH="$NOPY" HOME="$STATE" TOOLKIT_ROOT="$PWD" ./target/release/ctf-toolkit \
             new-challenge nopy-demo --cat pwn --dest "$STATE/nopy-demo" > /dev/null
           test -f "$STATE/nopy-demo/challenge.json"
-          ! ldd ./target/release/ctf-toolkit | grep -qi python
-          ! strings ./target/release/ctf-toolkit | grep -q '/python'
-          ! grep -q 'python3 toolkit.py' bin/toolkit
+          if ldd ./target/release/ctf-toolkit | grep -i python; then
+            echo 'ldd 出现 Python 依赖'; exit 1
+          fi
+          if strings ./target/release/ctf-toolkit | grep '/python'; then
+            echo '二进制仍含 /python 引用'; exit 1
+          fi
+          if grep -q 'python3 toolkit.py' bin/toolkit; then
+            echo 'bin/toolkit 仍调用 Python'; exit 1
+          fi
 
       - name: 端到端 smoke（CI 子集 curl + shell）
         run: python3 selftest/smoke.py --ci

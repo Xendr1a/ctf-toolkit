@@ -13,6 +13,7 @@ use http_body_util::BodyExt;
 use serde_json::{json, Value};
 use tower::ServiceExt;
 
+use ctf_toolkit_core::assemble::shell_quote;
 use ctf_toolkit_core::http::router;
 use ctf_toolkit_core::paths::Paths;
 use ctf_toolkit_core::runner::{terminate_runs, Limits};
@@ -843,7 +844,10 @@ async fn stop_and_stop_all_terminate_process_group() {
     .await;
     assert_eq!(s, StatusCode::OK);
     let id = v["id"].as_str().unwrap().to_string();
-    tokio::time::sleep(Duration::from_millis(150)).await;
+    // POST /api/run 返回时子进程已 spawn，run 状态为 running；无需固定等待
+    let (s, p) = get_json(app, &format!("/api/poll?id={}&from=0", id)).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(p["status"], "running");
     // 还没退出 → stop 返回 ok
     let (s, v) = post_json(app, "/api/stop", &json!({"id": id})).await;
     assert_eq!(s, StatusCode::OK);
@@ -871,7 +875,6 @@ async fn stop_and_stop_all_terminate_process_group() {
         assert_eq!(s, StatusCode::OK);
         ids.push(v["id"].as_str().unwrap().to_string());
     }
-    tokio::time::sleep(Duration::from_millis(150)).await;
     let (s, v) = post_json(app, "/api/stop_all", &json!({})).await;
     assert_eq!(s, StatusCode::OK);
     assert_eq!(v["ok"], true);
@@ -1012,16 +1015,30 @@ async fn terminate_runs_kills_sigterm_ignorer() {
     let env = setup();
     let app = &env.app;
     let cwd = env.home.join("work").to_string_lossy().into_owned();
-    // bash 忽略 TERM 并在循环里持续运行；只有 SIGKILL 能杀掉
+    // bash 忽略 TERM 并在循环里持续运行；只有 SIGKILL 能杀掉。
+    // 用 ready 标记文件同步：trap 安装完成后才写文件，避免固定 sleep 赌启动时序。
+    let ready = env.home.join("sigterm_ignorer_ready");
+    let cmd = format!(
+        "trap '' TERM; : > {}; while :; do sleep 1; done",
+        shell_quote(&ready.to_string_lossy())
+    );
     let (s, v) = post_json(
         app,
         "/api/run",
-        &json!({"tool":"shell","values":["trap '' TERM; while :; do sleep 1; done"],"cwd": cwd}),
+        &json!({"tool":"shell","values":[cmd],"cwd": cwd}),
     )
     .await;
     assert_eq!(s, StatusCode::OK);
     let id = v["id"].as_str().unwrap().to_string();
-    tokio::time::sleep(Duration::from_millis(200)).await;
+    let wait_start = std::time::Instant::now();
+    while !ready.exists() {
+        assert!(
+            wait_start.elapsed() < Duration::from_secs(5),
+            "bash 未在 5s 内安装 trap（ready 标记 {} 未出现）",
+            ready.display()
+        );
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
     let run = env.app.runs.lock().unwrap().get(&id).cloned().unwrap();
     let pid = run.pid();
     assert!(run.is_running());

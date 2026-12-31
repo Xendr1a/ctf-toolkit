@@ -10,6 +10,8 @@ use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use ctf_toolkit_core::assemble::shell_quote;
+
 fn bin() -> &'static str {
     env!("CARGO_BIN_EXE_ctf-toolkit")
 }
@@ -272,6 +274,14 @@ fn sigint_prints_bye_and_exits_zero() {
     assert!(saw_bye, "Ctrl-C 应打印 \\nbye");
 }
 
+fn pgrep_marker(marker: &str) -> String {
+    Command::new("pgrep")
+        .args(["-f", marker])
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default()
+}
+
 // ── 双 SIGTERM：第二次信号不能打断 terminate_runs 的宽限与兜底 KILL ─────────
 
 #[test]
@@ -285,10 +295,17 @@ fn double_sigterm_still_reaps_stubborn_child() {
             .unwrap()
             .as_nanos()
     );
+    // 用 ready 标记文件同步：trap 安装完成（随后 exec 保留 SIG_IGN）后才写文件；
+    // 不靠固定 sleep 赌 bash 启动时序。
+    let ready = sp._dir.path().join("stubborn_ready");
     let run_body = serde_json::json!({
         "tool": "shell",
         "cwd": "/tmp",
-        "values": [format!("trap '' TERM; exec -a {} sleep 300", marker)],
+        "values": [format!(
+            "trap '' TERM; : > {}; exec -a {} sleep 300",
+            shell_quote(&ready.to_string_lossy()),
+            marker
+        )],
     });
     let resp = post_json(sp.port, "/api/run", &run_body);
     assert_eq!(
@@ -297,21 +314,56 @@ fn double_sigterm_still_reaps_stubborn_child() {
         "body={:?}",
         String::from_utf8_lossy(&resp.body)
     );
-    assert!(resp.json()["id"].as_str().is_some());
-    std::thread::sleep(Duration::from_millis(500));
+    let run_id = resp.json()["id"].as_str().unwrap().to_string();
+
+    // 等 trap 安装完成
+    let wait_start = Instant::now();
+    while !ready.exists() {
+        assert!(
+            wait_start.elapsed() < Duration::from_secs(5),
+            "bash 未在 5s 内安装 trap（ready 标记 {} 未出现）",
+            ready.display()
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    // 等 exec -a 生效：sleep 300 以 marker 为名运行，并继承被忽略的 SIGTERM
+    let wait_exec = Instant::now();
+    while pgrep_marker(&marker).is_empty() {
+        assert!(
+            wait_exec.elapsed() < Duration::from_secs(5),
+            "sleep 进程未在 5s 内以标记 {} 启动",
+            marker
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let poll = http(
+        sp.port,
+        "GET",
+        &format!("/api/poll?id={}&from=0", run_id),
+        &[],
+        None,
+    );
+    assert_eq!(poll.status, 200);
+    assert_eq!(poll.json()["status"], "running", "工具应正在运行");
 
     send_signal(&sp.child, libc::SIGTERM);
-    std::thread::sleep(Duration::from_millis(300));
-    send_signal(&sp.child, libc::SIGTERM); // 落在 2s 宽限期内
+    // 第一次 SIGTERM 后：忽略 TERM 的 sleep 仍在跑，后端必须进入 2s 宽限等待，
+    // 此时（500ms 后）服务进程与其工具进程都应还活着；第二次 SIGTERM 落在宽限期内。
+    std::thread::sleep(Duration::from_millis(500));
+    assert!(
+        sp.child.try_wait().unwrap().is_none(),
+        "第一次 SIGTERM 后应处于 2s 宽限清理中，而不是立刻退出"
+    );
+    assert!(
+        !pgrep_marker(&marker).is_empty(),
+        "忽略 SIGTERM 的工具进程不应在宽限期内被 TERM 杀掉"
+    );
+    send_signal(&sp.child, libc::SIGTERM);
     let st = wait_exit(&mut sp.child, Duration::from_secs(10));
     assert!(st.is_some(), "双 SIGTERM 后应在 10s 内退出");
     assert_eq!(st.unwrap().code(), Some(0));
 
-    let left = Command::new("pgrep")
-        .args(["-f", &marker])
-        .output()
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
-        .unwrap_or_default();
+    let left = pgrep_marker(&marker);
     if !left.is_empty() {
         // 清理残留避免污染环境，再断言失败
         for pid in left.split_whitespace() {
