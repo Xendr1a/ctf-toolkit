@@ -3,91 +3,323 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
 <title>CTF Toolkit</title>
 <link rel="stylesheet" href="/web/style.css">
 </head>
 <body>
 <div id="app">
-  <header>
-    <div class="brand"><span class="dot"></span><b id="title">CTF Toolkit</b></div>
-    <label class="field inline">
-      <span>目标</span>
-      <input id="target" placeholder="http://target:8080 —— 替换所有 {{TARGET}}；逗号/换行可多目标" spellcheck="false">
-    </label>
-    <label class="field inline wide">
-      <span>工作目录</span>
-      <input id="cwd" spellcheck="false">
-    </label>
-    <div class="hdr-right">
-      <span id="running" class="pill hidden">● 运行中</span>
+  <aside id="sidebar" aria-label="工具导航">
+    <div class="brand">
+      <span class="brand-logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.2-2.9 7.2-7 9-4.1-1.8-7-4.8-7-9V6z"/><path d="M9 11l2 2 4-4"/></svg>
+      </span>
+      <span class="brand-text"><b id="title">CTF Toolkit</b><small>安全工作台</small></span>
+      <button id="sidebarToggle" class="icon-btn" type="button" data-tip="折叠侧栏" aria-label="折叠侧栏">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
+      </button>
     </div>
-  </header>
 
-  <aside>
-    <input id="search" placeholder="搜索工具…" spellcheck="false">
+    <div class="searchbox" id="searchBox">
+      <span class="search-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></span>
+      <input id="search" placeholder="搜索工具…" spellcheck="false" autocomplete="off">
+      <kbd>Ctrl K</kbd>
+    </div>
+
     <nav id="nav"></nav>
+
     <div class="side-foot">
-      <button id="histBtn" class="ghost sm">历史记录</button>
+      <button id="histBtn" class="side-action" type="button" data-tip="历史记录">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 4v4h4"/><path d="M12 7v5l3 2"/></svg>
+        <span class="side-label">历史记录</span>
+        <span class="badge" id="histBadge">0</span>
+      </button>
+      <button id="settingsBtnSide" class="side-action" type="button" data-tip="设置">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.2a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.2a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.2a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.2a1.6 1.6 0 0 0-1.5 1z"/></svg>
+        <span class="side-label">设置</span>
+      </button>
     </div>
   </aside>
 
-  <main>
-    <section id="toolHead">
-      <h1 id="tName">选择一个工具</h1>
-      <p id="tDesc" class="muted"></p>
-    </section>
-
-    <section id="formWrap"></section>
-
-    <section id="extraWrap">
-      <div class="fld">
-        <label><span class="fl">附加参数</span><span>预设会填进这里，可自由改</span></label>
-        <textarea id="extra" rows="2" placeholder="--batch -v -o out.txt" spellcheck="false"></textarea>
+  <div class="main-shell">
+    <header class="topbar">
+      <div class="crumb">
+        <span id="crumbTool">—</span>
       </div>
-    </section>
-
-    <section id="runbar">
-      <button id="runBtn" class="primary">▶ 运行</button>
-      <button id="stopBtn" class="danger" disabled>■ 停止</button>
-      <button id="stopAllBtn" class="danger" disabled>■ 停止全部</button>
-      <span class="vsep"></span>
-      <button id="copyBtn" class="ghost">复制命令</button>
-      <button id="copyOutBtn" class="ghost">复制输出</button>
-      <button id="exportBtn" class="ghost">导出 evidence</button>
-      <button id="clearOutBtn" class="ghost">清空输出</button>
-      <span class="vsep"></span>
-      <label class="toggle"><input type="checkbox" id="follow" checked> 自动滚动</label>
-      <label class="toggle"><input type="checkbox" id="wrap" checked> 换行</label>
+      <label class="ctx-field target-field">
+        <span class="ctx-label">目标</span>
+        <input id="target" placeholder="http://target:8080（逗号/换行可多目标）" spellcheck="false" autocomplete="off">
+      </label>
+      <label class="ctx-field cwd-field">
+        <span class="ctx-label">工作目录</span>
+        <input id="cwd" placeholder="工作目录" spellcheck="false" autocomplete="off">
+      </label>
       <span class="spacer"></span>
-      <span id="lines" class="muted"></span>
-      <span id="stat" class="muted"></span>
-    </section>
+      <span id="running" class="run-pill hidden">0 个任务运行中</span>
+      <button id="settingsBtn" class="icon-btn" type="button" data-tip="设置" aria-label="设置">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.2a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.2a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.2a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.2a1.6 1.6 0 0 0-1.5 1z"/></svg>
+      </button>
+    </header>
 
-    <section id="tabs" class="tabs hidden"></section>
+    <div class="workspace" id="workspace">
+      <section class="config-pane" aria-label="工具配置">
+        <div class="config-head">
+          <span class="tool-ic" id="toolIcon"></span>
+          <div class="tool-heading">
+            <h1 id="tName">选择一个工具</h1>
+            <p id="tDesc" class="muted"></p>
+          </div>
+          <button id="favBtn" class="icon-btn fav-btn" type="button" data-tip="收藏工具" aria-label="收藏工具">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/></svg>
+          </button>
+        </div>
+        <div class="config-scroll">
+          <section id="formWrap"></section>
+          <section id="extraWrap">
+            <label for="extra"><span>附加参数</span><small>预设会填进这里，可自由改；整段追加到命令行末尾</small></label>
+            <textarea id="extra" rows="2" placeholder="--batch -v -o out.txt" spellcheck="false"></textarea>
+          </section>
+        </div>
+        <div id="runbar" class="config-foot">
+          <button id="runBtn" class="btn primary" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5l11 7-11 7z"/></svg>
+            <span>运行</span><kbd>Ctrl ↵</kbd>
+          </button>
+          <button id="stopBtn" class="btn danger" type="button" disabled data-tip="停止当前任务">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>
+            <span class="btn-txt">停止</span>
+          </button>
+          <button id="stopAllBtn" class="btn danger" type="button" disabled data-tip="停止全部运行中的任务">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="9" height="9" rx="1.2"/><rect x="11" y="11" width="9" height="9" rx="1.2"/></svg>
+            <span class="btn-txt">全部停止</span>
+          </button>
+        </div>
+      </section>
 
-    <section id="cmdline" class="cmdline muted" title="点击复制"></section>
+      <section class="output-pane" aria-label="命令与输出">
+        <div class="cmdbar" id="cmdBar">
+          <span class="cmd-label">命令预览</span>
+          <code id="cmdline" title="点击复制"></code>
+          <button id="copyBtn" class="icon-btn sm" type="button" data-tip="复制命令" aria-label="复制命令">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
+          </button>
+        </div>
 
-    <section id="findbar" class="hidden">
-      <input id="find" placeholder="在输出里查找…（Enter 下一个 · Shift+Enter 上一个）" spellcheck="false">
-      <span id="findCount" class="muted"></span>
-      <button id="findPrev" class="ghost sm" title="上一个">↑</button>
-      <button id="findNext" class="ghost sm" title="下一个">↓</button>
-      <button id="findClear" class="ghost sm" title="清除">×</button>
-    </section>
+        <section id="tabs" class="tabs hidden" aria-label="任务标签"></section>
 
-    <section id="outwrap">
-      <pre id="out"></pre>
-    </section>
-  </main>
+        <div class="out-toolbar">
+          <button id="findToggle" class="icon-btn sm" type="button" data-tip="查找输出 (Ctrl+F)" aria-label="查找输出">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          </button>
+          <label class="tgl" title="自动滚动（向上滚动时暂停跟随）"><input type="checkbox" id="follow" checked><span>自动滚动</span></label>
+          <label class="tgl" title="自动换行"><input type="checkbox" id="wrap" checked><span>换行</span></label>
+          <span class="vsep"></span>
+          <button id="copyOutBtn" class="icon-btn sm" type="button" data-tip="复制当前输出" aria-label="复制当前输出">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
+          </button>
+          <button id="exportBtn" class="icon-btn sm" type="button" data-tip="导出日志到 ~/ctf/evidence" aria-label="导出日志">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M8 11l4 4 4-4"/><path d="M5 19h14"/></svg>
+          </button>
+          <button id="clearOutBtn" class="icon-btn sm" type="button" data-tip="清空当前输出" aria-label="清空当前输出">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V5h6v2"/><path d="M6 7l1 12h10l1-12"/><path d="M10 11v5M14 11v5"/></svg>
+          </button>
+          <span class="spacer"></span>
+          <span id="lines" class="meta-mono"></span>
+        </div>
+
+        <div id="findbar" class="findbar hidden">
+          <span class="find-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></span>
+          <input id="find" placeholder="在输出里查找…（Enter 下一个 · Shift+Enter 上一个）" spellcheck="false" autocomplete="off">
+          <span id="findCount" class="meta-mono"></span>
+          <button id="findPrev" class="icon-btn sm" type="button" data-tip="上一个 (Shift+Enter)" aria-label="上一个">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>
+          </button>
+          <button id="findNext" class="icon-btn sm" type="button" data-tip="下一个 (Enter)" aria-label="下一个">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+          <button id="findClear" class="icon-btn sm" type="button" data-tip="清除查找 (Esc)" aria-label="清除查找">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+
+        <div class="terminal-wrap" id="terminalWrap">
+          <div id="outwrap"><div id="out"></div></div>
+          <button id="jumpBottom" class="jump-bottom hidden" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg>
+            回到底部
+          </button>
+          <div class="term-status">
+            <span id="stat" class="stat muted" aria-live="polite"></span>
+            <span id="termEnd" class="term-end hidden">输出结束</span>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
 </div>
-<div id="history" class="drawer hidden">
+
+<div id="historyOverlay" class="overlay hidden"></div>
+<aside id="history" class="drawer hidden" aria-label="历史记录">
   <div class="drawer-hd">
+    <span class="drawer-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 4v4h4"/><path d="M12 7v5l3 2"/></svg></span>
     <b>历史记录</b>
-    <input id="histSearch" placeholder="搜索工具/命令…" spellcheck="false">
-    <button class="ghost sm" id="histClose">关闭</button>
+    <span id="histCount" class="badge">0</span>
+    <span class="spacer"></span>
+    <button class="icon-btn sm" id="histClose" type="button" data-tip="关闭 (Esc)" aria-label="关闭历史记录">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="drawer-search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+    <input id="histSearch" placeholder="搜索工具 / 命令 / 目标…" spellcheck="false" autocomplete="off">
   </div>
   <div id="histList"></div>
+</aside>
+
+<div id="settingsOverlay" class="overlay hidden"></div>
+<div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+  <div class="modal-hd">
+    <span class="modal-ic"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.2a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.2a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.2a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.2a1.6 1.6 0 0 0-1.5 1z"/></svg></span>
+    <b id="settingsTitle">设置</b>
+    <span class="spacer"></span>
+    <button class="icon-btn sm" id="settingsClose" type="button" data-tip="关闭 (Esc)" aria-label="关闭设置">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="settings-body">
+    <nav class="settings-nav" id="settingsNav" aria-label="设置分组">
+      <button type="button" data-group="appearance" class="active">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg>外观
+      </button>
+      <button type="button" data-group="terminal">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg>终端
+      </button>
+      <button type="button" data-group="general">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>通用
+      </button>
+      <button type="button" data-group="storage">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16v12H4z"/><path d="M4 7l2-3h12l2 3"/><path d="M9 12h6"/></svg>存储
+      </button>
+      <button type="button" data-group="about">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg>关于
+      </button>
+    </nav>
+    <div class="settings-panels">
+      <section class="settings-panel" data-group="appearance">
+        <div class="panel-title">外观</div>
+        <div class="set-row">
+          <div class="set-info"><div class="set-name">界面密度</div><div class="set-desc">紧凑模式容纳更多信息；舒适模式增大控件与列表间距。</div></div>
+          <div class="set-ctrl"><select id="setDensity" aria-label="界面密度"><option value="compact">紧凑</option><option value="comfortable">舒适</option></select></div>
+        </div>
+        <div class="set-row">
+          <div class="set-info"><div class="set-name">默认折叠侧栏</div><div class="set-desc">只保留图标导航；窗口宽度小于 1100 像素时会自动折叠，可随时手动展开。</div></div>
+          <div class="set-ctrl"><input type="checkbox" id="setSidebarCollapsed" aria-label="默认折叠侧栏"></div>
+        </div>
+        <div class="set-row">
+          <div class="set-info"><div class="set-name">减少动效</div><div class="set-desc">关闭界面过渡动画（系统「减少动态效果」设置同样生效）。</div></div>
+          <div class="set-ctrl"><input type="checkbox" id="setReduceMotion" aria-label="减少动效"></div>
+        </div>
+      </section>
+
+      <section class="settings-panel hidden" data-group="terminal">
+        <div class="panel-title">终端</div>
+        <div class="set-row">
+          <div class="set-info"><div class="set-name">终端字号</div><div class="set-desc">仅影响输出区域与命令/等宽文本。</div></div>
+          <div class="set-ctrl"><input type="range" id="setTermFontSize" min="11" max="18" step="0.5" aria-label="终端字号"><span class="range-val" id="setTermFontSizeVal">12.0px</span></div>
+        </div>
+        <div class="set-row">
+          <div class="set-info"><div class="set-name">终端行高</div><div class="set-desc">长输出阅读密度。</div></div>
+          <div class="set-ctrl"><input type="range" id="setTermLineHeight" min="1.3" max="2" step="0.01" aria-label="终端行高"><span class="range-val" id="setTermLineHeightVal">1.78</span></div>
+        </div>
+        <div class="set-row">
+          <div class="set-info"><div class="set-name">终端字体</div><div class="set-desc">离线字体栈：本机安装 JetBrains Mono 时优先使用，否则回退系统等宽字体。</div></div>
+          <div class="set-ctrl"><select id="setTermFont" aria-label="终端字体"><option value="jetbrains">JetBrains Mono / 等宽字体</option><option value="system">系统等宽字体</option></select></div>
+        </div>
+        <div class="set-row">
+          <div class="set-info"><div class="set-name">自动滚动</div><div class="set-desc">新输出到达时跟随到底部；手动向上滚动时暂停，回到底部自动恢复。</div></div>
+          <div class="set-ctrl"><input type="checkbox" id="setFollow" aria-label="自动滚动"></div>
+        </div>
+        <div class="set-row">
+          <div class="set-info"><div class="set-name">自动换行</div><div class="set-desc">长行折行显示；关闭后横向滚动查看。</div></div>
+          <div class="set-ctrl"><input type="checkbox" id="setWrap" aria-label="自动换行"></div>
+        </div>
+        <div class="set-row">
+          <div class="set-info"><div class="set-name">显示行号</div><div class="set-desc">在终端左侧显示逻辑行号；复制与导出内容不包含行号。</div></div>
+          <div class="set-ctrl"><input type="checkbox" id="setLineNumbers" aria-label="显示行号" checked></div>
+        </div>
+        <pre class="term-preview" aria-hidden="true">[+] 200 OK  http://target:8080/login
+flag{example_preview_line}
+$ tool --flag value</pre>
+      </section>
+
+      <section class="settings-panel hidden" data-group="general">
+        <div class="panel-title">通用</div>
+        <div class="set-row">
+          <div class="set-info"><div class="set-name">记住上次工作目录</div><div class="set-desc">启动时自动填入上次运行使用的工作目录（保存在本机浏览器本地）。</div></div>
+          <div class="set-ctrl"><input type="checkbox" id="setRememberCwd" aria-label="记住上次工作目录"></div>
+        </div>
+        <div class="set-row">
+          <div class="set-info"><div class="set-name">记住上次选择的工具</div><div class="set-desc">启动时恢复上次使用的工具；关闭则总是回到默认工具。</div></div>
+          <div class="set-ctrl"><input type="checkbox" id="setRememberTool" aria-label="记住上次选择的工具"></div>
+        </div>
+      </section>
+
+      <section class="settings-panel hidden" data-group="storage">
+        <div class="panel-title">存储</div>
+        <div class="set-row">
+          <div class="set-info"><div class="set-name">收藏工具</div><div class="set-desc">当前已收藏 <b id="setFavCount">0</b> 个工具。</div></div>
+          <div class="set-ctrl"><button class="btn sm" type="button" id="clearFavs">清除收藏</button></div>
+        </div>
+        <div class="set-row">
+          <div class="set-info"><div class="set-name">最近使用</div><div class="set-desc">记录最近使用的 <b id="setRecentCount">0</b> 个工具（最多 6 个）。</div></div>
+          <div class="set-ctrl"><button class="btn sm" type="button" id="clearRecents">清除记录</button></div>
+        </div>
+        <div class="set-row">
+          <div class="set-info"><div class="set-name">历史任务</div><div class="set-desc">后端历史文件 history.jsonl 当前保留 <b id="setHistCount">0</b> 条记录；由后端磁盘日志管理，不在此清除。</div></div>
+          <div class="set-ctrl"><span class="meta-mono">只读</span></div>
+        </div>
+        <div class="set-row">
+          <div class="set-info"><div class="set-name">重置本地偏好</div><div class="set-desc">恢复所有外观、终端、记忆与折叠状态为默认值；不影响后端历史与日志。</div></div>
+          <div class="set-ctrl"><button class="btn sm danger" type="button" id="resetPrefs">重置偏好</button></div>
+        </div>
+      </section>
+
+      <section class="settings-panel hidden" data-group="about">
+        <div class="panel-title">关于</div>
+        <dl class="about-grid">
+          <dt>应用</dt><dd id="aboutTitle">CTF Toolkit</dd>
+          <dt>版本</dt><dd>1.0.0</dd>
+          <dt>后端</dt><dd>Rust 单二进制（ctf-toolkit-core + Tauri）</dd>
+          <dt>工具数</dt><dd id="aboutTools">—</dd>
+          <dt>分类数</dt><dd id="aboutCats">—</dd>
+          <dt>后端端口</dt><dd id="aboutPort">—</dd>
+          <dt>运行时长</dt><dd id="aboutUptime">—</dd>
+          <dt>仓库根目录</dt><dd id="aboutRoot">—</dd>
+          <dt>默认工作目录</dt><dd id="aboutWorkdir">—</dd>
+          <dt>字典目录</dt><dd id="aboutWordlists">—</dd>
+          <dt>当前后端工作目录</dt><dd id="aboutCwd">—</dd>
+          <dt>历史记录数</dt><dd id="aboutHistory">—</dd>
+        </dl>
+      </section>
+    </div>
+  </div>
 </div>
+
+<div id="confirmOverlay" class="overlay hidden"></div>
+<div id="confirmModal" class="modal confirm hidden" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle">
+  <div class="modal-hd">
+    <span class="modal-ic confirm-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg></span>
+    <b id="confirmTitle">确认</b>
+  </div>
+  <div class="confirm-body" id="confirmMsg"></div>
+  <div class="modal-ft">
+    <button id="confirmCancel" class="btn" type="button">取消</button>
+    <button id="confirmOk" class="btn danger" type="button">确认</button>
+  </div>
+</div>
+
+<div id="toasts" aria-live="polite"></div>
+<div id="tooltip" role="tooltip"></div>
 <script src="/web/app.js"></script>
 </body>
 </html>

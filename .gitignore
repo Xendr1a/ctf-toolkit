@@ -6,7 +6,8 @@ __pycache__/
 *.pyc
 /.hg/
 
-# 桌面壳（Tauri）
+# Cargo / 桌面壳（Tauri）
+/target/
 /node_modules/
 /src-tauri/target/
 /src-tauri/gen/schemas/

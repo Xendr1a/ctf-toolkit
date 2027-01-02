@@ -1,10 +1,18 @@
 #!/usr/bin/env bash
 # install-desktop.sh —— 把 Tauri 桌面壳装成应用菜单入口（fuzzel/rofi 等可见）
-# 用法: bash scripts/install-desktop.sh   （先 npx tauri build）
+# 用法: bash scripts/install-desktop.sh   （先 cargo build --release 或 npx tauri build）
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-bin="$root/src-tauri/target/release/ctf-toolkit"
-[ -x "$bin" ] || { echo "先构建: npx tauri build"; exit 1; }
+bin=""
+for cand in \
+  "$root/target/release/ctf-toolkit" \
+  "$root/src-tauri/target/release/ctf-toolkit"; do
+  if [ -x "$cand" ]; then
+    bin="$cand"
+    break
+  fi
+done
+[ -n "$bin" ] || { echo "先构建: cargo build --release"; exit 1; }
 
 mkdir -p "$HOME/.local/bin" "$HOME/.local/share/applications"
 ln -sf "$bin" "$HOME/.local/bin/ctf-toolkit"

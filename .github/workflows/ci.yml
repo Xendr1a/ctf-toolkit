@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, rust-rewrite]
   pull_request:
 
 jobs:
@@ -11,12 +11,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Python 单测
-        run: python3 -m unittest discover -v
+      - name: 安装系统依赖（Tauri WebKit + 冒烟工具）
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential curl wget file patchelf \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev \
+            libjavascriptcoregtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev \
+            php-cli
 
       - uses: actions/setup-node@v4
         with:
@@ -27,7 +29,59 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          components: rustfmt
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
 
       - name: Rust 格式检查
-        run: cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Rust 测试（核心库 + 单二进制契约）
+        run: cargo test --workspace
+
+      - name: 构建发布二进制（含 Tauri 桌面壳）
+        run: cargo build --release --workspace
+
+      - name: 二进制验证（无 python3 的 PATH 下起服务 / 跑工具 / 生成题目）
+        run: |
+          set -euo pipefail
+          NOPY="$(mktemp -d)"
+          ln -sf "$(command -v bash)" "$NOPY/bash"
+          ln -sf "$(command -v curl)" "$NOPY/curl"
+          STATE="$(mktemp -d)"
+          env PATH="$NOPY" HOME="$STATE" XDG_STATE_HOME="$STATE" TOOLKIT_ROOT="$PWD" \
+            ./target/release/ctf-toolkit --port 0 --no-browser > "$STATE/out.txt" 2> "$STATE/err.txt" &
+          PID=$!
+          for i in $(seq 1 50); do grep -q 'http://127.0.0.1:' "$STATE/out.txt" && break; sleep 0.1; done
+          PORT="$(sed -n 's#.*http://127.0.0.1:\([0-9]*\)/.*#\1#p' "$STATE/out.txt" | head -1)"
+          test -n "$PORT"
+          curl -sf "http://127.0.0.1:$PORT/api/state" | grep -q '"tools"'
+          RUN="$(curl -sf -X POST -H 'X-Requested-By: toolkit' -H 'Content-Type: application/json' \
+            --data '{"tool":"shell","values":["printf ok_no_python"],"cwd":"/tmp"}' \
+            "http://127.0.0.1:$PORT/api/run")"
+          ID="$(printf '%s' "$RUN" | sed -n 's/.*"id":"\([0-9a-f]\{12\}\)".*/\1/p')"
+          test -n "$ID"
+          sleep 0.5
+          curl -sf "http://127.0.0.1:$PORT/api/poll?id=$ID&from=0" | grep -q 'ok_no_python'
+          kill -TERM "$PID"
+          WAIT_RC=0
+          wait "$PID" || WAIT_RC=$?
+          test "$WAIT_RC" = 0
+          env PATH="$NOPY" HOME="$STATE" TOOLKIT_ROOT="$PWD" ./target/release/ctf-toolkit \
+            new-challenge nopy-demo --cat pwn --dest "$STATE/nopy-demo" > /dev/null
+          test -f "$STATE/nopy-demo/challenge.json"
+          if ldd ./target/release/ctf-toolkit | grep -i python; then
+            echo 'ldd 出现 Python 依赖'; exit 1
+          fi
+          if strings ./target/release/ctf-toolkit | grep '/python'; then
+            echo '二进制仍含 /python 引用'; exit 1
+          fi
+          if grep -q 'python3 toolkit.py' bin/toolkit; then
+            echo 'bin/toolkit 仍调用 Python'; exit 1
+          fi
+
+      - name: 端到端 smoke（CI 子集 curl + shell）
+        run: python3 selftest/smoke.py --ci
