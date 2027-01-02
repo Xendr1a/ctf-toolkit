@@ -189,3 +189,159 @@
 - **长期阅读舒适度与动效观感**：靠对比度计算与静态截图；未做长时间人因测试/录屏评审。
 - **Tauri WebKitGTK 内的交互态**：桌面壳仅实拍加载新 UI、单实例与关闭清理；hover/focus/range 的绘制在 Firefox 验证，WebKitGTK 视觉差异未逐项截图。
 - **`impeccable detect` 剩余项**：搜索框上下无 padding、Inter 字体、中文 em-dash 为已说明的启发式告警/任务书指定，不作修改。
+
+---
+
+# 第三轮返工：方向 A · Lavender Mist（PR #3 / ui-redesign）
+
+触发：Xendr1a 选定两套设计稿中的 **方向 A · Lavender Mist（奶白纸感工作台）**，要求把设计稿全量落到真实应用。实现范围仅 `web/index.html`、`web/style.css`、`web/app.js`、`docs/images/**`、`README.md`；API、Rust 后端、`tools.toml`、模板、脚本、CI 均未改。界面仍为全中文，工具名/工具描述/参数名/命令/终端输出保持原样。
+
+## 本轮方向与设计系统
+
+- **气质**：奶白纸面 + 雾紫强调 + 淡粉小点缀；层次靠留白、发丝线、字重与轻微明度差，而不是重描边和卡片盒。终端是 `#F7F2FA` 淡紫纸底代码块，不再是黑底终端。
+- **字体**：标题/应用名/工具名/弹窗标题/面板标题 `Noto Serif CJK SC / Noto Serif SC / Songti SC / STSong / Georgia`（本机无 `LXGW WenKai`，截图显示 `Noto Serif CJK SC`）；UI 无衬线 `Noto Sans CJK SC / Noto Sans SC / PingFang SC / Microsoft YaHei / system-ui`；等宽 `JetBrains Mono / Cascadia Code / DejaVu Sans Mono / ui-monospace`。全部 CSS font stack，无网络字体/CDN。
+- **字号**：工具标题 28px/600；描述 12px/1.7；字段标签 11.5px；输入 12px（等宽 11.5px）；终端默认 12px / 行高 1.78；标签与强调 11.5–12.5px；元信息 10–10.5px；面板标题 19px，弹窗标题 20px。
+- **间距与圆角**：4/8/12/16/24；输入/按钮/导航 6–8px，终端与预览块 10px，弹窗 14px；无大圆角卡片堆叠。
+- **全部 token 收拢 `:root`**：`web/style.css` 中 `:root` 之外无裸 hex/rgba（已 grep 校验）；hover/active/disabled/focus、终端语法色、阴影、遮罩、滚动条均走变量。
+- **图标**：沿用项目内联线性 SVG 图标（无外部图标库），当前工具/分类/操作图标沿用原有映射；折叠为图标栏时保留 tooltip。
+
+### Token 对照（方向 A，实际落地值）
+
+| Token | Hex | 用途 | 对比度实测（WCAG 2） |
+|---|---|---|---|
+| `--paper` | `#FCFAFD` | 页面纸底 | — |
+| `--surface` | `#FFFDFF` | 弹窗、输入 focus 底 | ink `12.05:1` |
+| `--sidebar-bg` | `#FAF8FC` | 侧栏 | ink `11.56:1`；ink-2 `5.63:1` |
+| `--wash` | `#F5F0F9` | 输入/搜索/悬停/选中底 | ink `10.87:1`；ink-2 `5.30:1`；占位 `4.99:1` |
+| `--wash-deep` | `#EFE9F5` | 输入 hover | — |
+| `--code-bg` / `--term-bg` | `#F7F2FA` | 终端与预览纸底 | term-fg `9.71:1`；term-muted `5.39:1` |
+| `--ink` | `#393340` | 正文/标题 | `11.75:1` on paper |
+| `--ink-2` | `#6B5F78` | 次级文字/元信息/hint | `5.73:1` on paper；`5.39:1` on term-bg |
+| `--ink-3` | `#6F637C` | 占位符（wash 上） | `4.99:1` on wash |
+| `--accent` | `#78668F` | 强调/焦点环/主按钮/选中 | `4.94:1` on paper；主按钮白字 `5.07:1` |
+| `--accent-hover` | `#604C78` | hover/active/选中项文字 | `7.22:1` on paper；`6.11:1` on accent-wash；主按钮 hover `7.40:1` |
+| `--accent-wash` | `#EDE5F4` | 选中/激活/图标底 | accent-hover `6.11:1` |
+| `--accent-soft` | `#D5C8E1` | 柔和装饰/当前查找标记 | 非文字 |
+| `--warm` | `#B2768E` | 淡粉：圆点、fav、运行标记 | `3.44:1` on paper（装饰/非文字，≥3:1） |
+| `--rose-ink` | `#8F5B72` | 危险操作文字/状态错误 | `5.18:1` on paper；`4.67:1` on rose-wash |
+| `--rose-wash` | `#F8ECF1` | 危险 hover / 淡粉底 | rose-ink `4.67:1` |
+| `--rule` / `--rule-strong` | `#ECE5F1` / `#DCD1E5` | 发丝线 / 较强输入线 | 非文字（约 1.19–1.42:1） |
+| `--focus-ring` | `#78668F` | 2px 焦点环（offset 2px） | `4.94:1` on paper；`5.07:1` on surface |
+| `--term-fg` | `#433A50` | 终端正文 | `9.71:1` on `#F7F2FA` |
+| `--term-line` | `#756A82` | 行号（aria-hidden、user-select:none） | `4.60:1` on `#F7F2FA` |
+| `--term-green` | `#4F7564` | 200 OK / 成功 | `4.69:1` |
+| `--term-rose` | `#965A72` | JSON 字符串 / 失败行 | `4.76:1` |
+| `--term-accent` | `#6E5A87` | 响应头/JSON key/数字 | `5.48:1` |
+| `--term-mark-bg` | `#F7DDE5` | 查找高亮底 | ink `9.54:1` |
+| `--selection-bg` | `#E7DCEF` | 文本选择 | ink `9.23:1` |
+| `--ok / --warn / --danger` | `#4E7562 / #8A6D3F / #8F5B72` | 成功/警告/错误 | `5.00 / 4.66 / 5.18:1` on paper |
+
+终端空状态提示 `#6B5F78` on `#F7F2FA` 为 `5.39:1`；查找当前项 `--accent-soft` 底 + ink 约 `7.5:1`。所有正文、次级、占位、终端状态、按钮、焦点均 ≥4.5:1（非文字装饰与发丝线除外，已注明）。
+
+## 实际落地改动
+
+### 布局与组件
+
+- **App shell**：侧栏 232px（`#app.sidebar-collapsed` 64px 图标栏，JS 在 <1100px 自动折叠、可手动展开）；顶栏 58px（面包屑 `分类 / 工具名` 由 JS 输出 `<span>`，目标/工作目录改为 wash 填充的轻量上下文框，运行状态为淡粉圆点 + `N 个任务运行中`）；主区配置 360px + 输出自适应。
+- **侧栏**：品牌区改用衬线 `CTF Toolkit` + 安全副标题；搜索框 wash + `Ctrl K`；收藏/最近使用/分类统一安静列表，分类头保留图标、计数与折叠箭头；展开时工具行只显示名称（去掉重复小图标），当前工具 wash 底 + 雾紫加粗 + 淡粉圆点；折叠后显示工具图标 + tooltip。历史/设置入口在底部。
+- **工具配置**：隐藏旧 `.tool-ic` 方块，工具名改为 28px 衬线；预设行与「预设」标签同一行 chips；字段标签 cap 化（flag 小 mono、必填为淡粉点 + 文字、可选为轻灰文字）；输入/文本域为 wash 无边框填充、focus 时白底 + 雾紫边 + 3px 柔环；短 hint（如「一行一个」）内联到标签行右侧，长 hint 留在字段下；布尔项 wash 平铺；高级参数为发丝线 `<details>`（默认折叠，命中预设自动展开）；notes 去掉盒子，加淡粉「提示」前缀；附加参数独立区块；底部运行栏主按钮雾紫，停止/全部停止为安静文字按钮（禁用 0.38 不透明度）。
+- **命令预览 / 任务标签**：命令预览透明纸面 + 淡粉 `$` 与可点击复制；多标签改为纸面下划线式（激活标签白底 + 2px 雾紫下划线；状态点 + 短 id + 中文状态 + 耗时 + 关闭），JS 增加 `.tstate`（运行中/完成/失败/已停止/错误）；窄屏隐藏 id/状态/耗时，保留名称与关闭；标签栏横向滚动并在激活/缩放时把当前标签滚入视野。
+- **终端**：`.terminal-wrap` 为 `#F7F2FA` 纸块（1px 发丝线 + 10px 圆角）；输出改为逐逻辑行 DOM `.term-line` + 左侧行号 gutter（`.no`，`aria-hidden`、`user-select:none`），文本在 `.txt`；支持 `--term-font-size/--term-line-height/--term-font` 设置、换行（`nowrap` 横向滚动）、查找高亮/当前项、自动滚动暂停与回到底部、⚠ 丢弃行 note、`✓/✗` 状态着色、轻量语法着色（HTTP 状态、响应头、JSON 字符串/key/数字；查找模式退回 `<mark>` 高亮）；底部 `.term-status` 显示真实状态（完成/失败/运行中/退出码/秒）与「输出结束」。
+- **设置对话框**：820px 纸面弹窗；左 178px 分组导航（外观/终端/通用/存储/关于），右面板 19px 衬线标题 + 发丝线行；滑杆改自定义 3px 轨道（Firefox progress 与 WebKit `--pct` 渐变填充）与圆形拇指；新增「显示行号」设置；终端预览为 `#F7F2FA` 纸底；外观/通用/存储/关于同步保留，重置偏好后恢复默认（含行号开启）。
+- **历史抽屉**：600px 纸面抽屉，衬线标题 + 计数，搜索 wash 框，条目为发丝线分隔（无卡片边框），状态改为彩色圆点 + 中文状态，命令等宽、元信息 10.5px；点击回放成已完成标签。
+- **确认框 / Toast / Tooltip / 错误态**：确认框纸面化（危险按钮 rose-ink 填充，安全操作 accent）；Toast 纸面卡片右下角不拦截点击，状态图标用 ok/rose/warn/accent；Tooltip 改为墨色底 + 纸白字；fatal/错误/空状态均走 paper/wash token。
+- **Chef 降级**：`.chef-state` 使用 wash 纸面 + 1px 发丝线，衬线标题「离线 CyberChef 资源未就绪」，命令示例等宽；iframe 仍走 `#FFFFFF` 白底 + 发丝线。
+
+### 终端行号与行为保持
+
+- 行号是独立 `<span class="no" aria-hidden="true">`，不进入 `r.lines`；**复制输出**走 `outText(r)`、**导出**走后端 `/api/export`，均不包含行号；**查找**逐行 `<mark>` 高亮，计数与上下跳转沿用原逻辑；**自动滚动**、**清空**、**回到底部**、**换行**均按 `.term-line` 重排后验证；**丢行**时 note 行不编号，实际行号从 `dropped + 1` 开始。
+- 设置「显示行号」默认开启，关闭后 `body.no-line-numbers` 隐藏行号并恢复无 gutter 的左内边距；已做刷新持久化与重置验证。
+- 大输出验证：`seq 1 4050`（4050 行）在真实后端运行，页面保留 4000 行 + 1 条 note（4051 行 / +51 未显示），首行号 `52`、末行号 `4051`，行号与文本一致，自动滚到底部；DOM 4001 行，运行到完成约 0.34s（含现有轮询/渲染流程）。
+- 后端在输出末尾追加的 `[退出码 N] done · 耗时 …s` 保持原样显示（终端输出，功能文案不翻）；仅对其前置换行做显示归一化，避免行号落在空行上。
+
+### 本轮 JS 改动（仅展示/本地偏好相关）
+
+- `DEFAULT_PREFS` / `loadPrefs` / `applyPrefs`：新增 `lineNumbers`（默认 true）；终端默认字号/行高调整为 A 稿 12px / 1.78；`body.no-line-numbers`。
+- `selectTool`：面包屑输出分类/工具 span；`fieldEl`：短 hint 内联到标签行、占位符 `{{TARGET}}`/`{{ROOT}}` 显示替换为可读示例；`updatePill`：改为 `N 个任务运行中`。
+- `renderTabs` / `updateTabElapsed`：标签增加中文状态 `.tstate`；`.tmeta` 仍显示耗时。
+- 终端：`renderOut` / `appendOut` 改为逐行 `.term-line` 渲染（行号 + 文本 + 语法着色/查找 `<mark>`），移除旧 `buildOutFragment`；`syncRunbar` / `closeTab` 控制 `#termEnd`；`openFind`/`closeFind` 切换查找按钮 `is-on`。
+- 设置：`syncSettingsUI`/`bindSettingsControls` 增加 `setLineNumbers` 与 range `--pct` 同步；`termLineHeight` 步长改为 0.01 以完整保存 1.78。
+
+## 截图（真实应用，Firefox headless；Tauri 为 Xvfb 实拍）
+
+| 场景 | 改前（a957ecf 暗色） | 改后（Lavender Mist） |
+|---|---|---|
+| 1440×900 主界面（curl 真实输出，含收藏/最近/折叠分类） | `lavender-before-main.png` | `lavender-after-main.png`（README `docs/images/toolkit-main.png`） |
+| 1366×768 | `lavender-before-1366x768.png` | `lavender-after-1366x768.png` |
+| 1280×720 / 1024×640 | 旧 `after-1280x720.png` / `after-1024x640.png` | `lavender-after-1280x720.png` / `lavender-after-1024x640.png` |
+| 小窗 960×600 | `lavender-before-960x600.png` | `lavender-after-960x600.png`（README `docs/images/toolkit-responsive-960x600.png`） |
+| 设置对话框（终端组 + 显示行号） | `lavender-before-settings.png` | `lavender-after-settings.png`（README `docs/images/toolkit-settings.png`）+ `lavender-after-960-settings.png` |
+| 多任务（3 标签：2 完成 + 1 运行中，pill 1 个任务运行中） | `lavender-before-task.png` | `lavender-after-task.png`（README `docs/images/toolkit-tabs.png`） |
+| 历史抽屉（搜索 `curl`） | `lavender-before-history.png` | `lavender-after-history.png`（README `docs/images/toolkit-history.png`） |
+| CyberChef vendor 缺失降级 | 旧 `toolkit-chef.png` | `lavender-after-chef.png`（README `docs/images/toolkit-chef.png`） |
+| 查找高亮（`login` 5 个匹配） | — | `lavender-after-find.png` |
+| 错误态（无效 cwd 400 + Toast + 终端状态） | — | `lavender-after-error.png` |
+| Tauri 桌面窗口（Xvfb，真实 curl 执行） | 旧 `tauri-desktop.png` | `docs/images/tauri-desktop.png` |
+
+改前参照来自旧版 a957ecf 的 `lowcontrast-after-*.png`（已复制为 `lavender-before-*.png`）；改后截图全部来自实施后的真实 `target/release/ctf-toolkit` + Firefox/WebKit，不是设计稿。
+
+## ui-art-direction 第 8 节四轮验收
+
+### 第一轮 · 整体审查
+
+- 真实页面已从暗色高密度面板切换为 A 稿：奶白纸面、侧栏安静、工具题为衬线、终端淡紫纸块与行号；无渐变背景、无发光、无玻璃拟态、无卡片堆叠、无 Dashboard 统计模块。
+- 视觉焦点是工具标题 + 终端；信息密度中高，留白与发丝线建立层次；配色符合「低对比/越淡越好」。
+- 发现：初次真实渲染时配置区在 1440×900 下把「附加参数」文本域挤到折叠线下；URL 占位符直接显示 `{{TARGET}}` 显得像模板泄漏；终端没有真实运行时大块空纸面（截图需以真实 curl 输出为准，不用假数据）。已分别进入后续修复。
+
+### 第二轮 · 细节审查
+
+- 对齐/间距：侧栏/顶栏/配置/输出四区对齐；字段标签、badge、flag、hint、presets 均 4/8/12/16/24；按钮与输入 34–36px 高。
+- 圆角/边框：输入无框填充、focus 才出现 accent 边；终端/弹窗/抽屉发丝线 1px；无重描边。
+- 字体层级：衬线 28px 工具题 / 12px 描述 / 11.5px 标签 / 12px 终端（1.78 行高）/ 10–10.5px 元信息；`Noto Serif CJK SC` 回退正常；等宽终端与数字对齐。
+- 交互状态（Firefox 实测）：键盘 Tab 焦点 `:focus-visible` 为真，outline `rgb(120,102,143) solid 2px`、offset 2px；输入 focus 白底 + 雾紫边 + `0 0 0 3px rgba(120,102,143,.16)`；禁用按钮 opacity 0.38；自定义 checkbox 勾选为雾紫底白勾；滑杆轨道/拇指为 token 色（非原生白轨）；`prefers-reduced-motion` 与「减少动效」将过渡/动画压到 0.001ms。
+- 发现：终端后端状态行带前置换行，逐行渲染时行号落在空行、状态文字另起一条无编号行；「终端行高」滑杆 step 0.05 会把 1.78 吸附为 1.8；`.term-line .no` 字号随终端字号过小需兜底（最终用 calc 保留相对缩放）。均已修复或记录。
+
+### 第三轮 · 实际使用审查
+
+- 真实工具：curl 请求本地 PHP 靶站（`/login.php` 带 `-i` 响应头，29 行输出）流式回显并触发语法着色/行号；shell 多目标 3 任务并行（alpha/beta/gamma），2 完成 + 1 运行中，标签独立切换、输出不串台，`1 个任务运行中` pill 与 stopAll 生效；`sleep 20` 单任务停止后状态 `已停止 · 退出码 -15`、标签点 killed；`exit 3` 失败、无效 cwd 触发 run 400 Toast + 红色状态；停止全部/清空均弹确认框（取消保留、确认执行）。
+- 终端/查找/复制/导出：查找 `login` 命中 5 个匹配，Enter/Shift+Enter 在标记间移动，Esc 关闭并清除；复制输出首行为 `HTTP/1.1 200 OK`、不含行号、含真实状态尾行；导出成功写入 `~/ctf/evidence/curl/...log`；换行关闭时 `outwrap` 出现横向滚动（scrollWidth 1161 > clientWidth 792），换行开启恢复；上滚暂停时新增行保持 scrollTop 0 并显示「回到底部」，回底恢复跟底；清空后 `#out` 为空并显示中文空状态提示。
+- 历史：打开时重拉 `/api/state`（300 条），搜索 `curl` 过滤，分页 50→100，点击回放成 done 标签；回放输出可用查找/复制/导出。
+- 设置：字号 16px / 行高 1.78 / 系统等宽 / 舒适密度 / 显示行号关闭 → 即时生效；刷新后 localStorage 恢复（body `no-line-numbers`、density=comfortable、termFont=system、font-size 14px）；重置偏好恢复默认（12px / 1.78 / 行号开 / compact / jetbrains / 收藏与最近清空）。
+- 收藏/最近/分类/侧栏：点击收藏出现「收藏」分组；选择工具进「最近使用」；分类折叠/展开、侧栏折叠/展开与 tooltip 文案（展开侧栏/折叠侧栏）正常；960 自动折叠为图标栏并可点搜索框展开。
+- 尺寸：1440×900（config 681/681 无滚动；终端 646px）、1366×768（终端 514px，配置可滚动）、1280×720（终端 466px）、1024×640（终端 428px，侧栏自动折叠）、960×600（终端 388px，侧栏自动折叠）、1920×1080（终端 826px）；全部 `scrollWidth == innerWidth`，无横向溢出；960 截图为 `lavender-after-960x600.png`。
+- 计算样式实测：body bg `rgb(252,250,253)` / fg `rgb(57,51,64)`；终端底 `rgb(247,242,250)` / 正文 `rgb(67,58,80)`；主按钮 `rgb(120,102,143)` / 白字 `rgb(255,253,255)`；输入底 `rgb(245,240,249)`。
+- Tauri：`GDK_BACKEND=x11` + Xvfb 启动本 worktree release 二进制，窗口 1440×900 加载新 UI；xdotool 在真实 Tauri 窗口里点击目标框输入 `http://127.0.0.1:8898/login.php` 并 Ctrl+Enter 运行，输出 22 行并截图 `docs/images/tauri-desktop.png`；第二个实例打印 `ctf-toolkit 已在运行（单实例锁）` 后退出 0；`xdotool windowclose` 后进程退出，无新增 WebKit 孤儿进程。
+
+### 第四轮 · 主动改进（改前证据在 `lavender-review-before-*.png`）
+
+| # | 发现的问题 | 修复 | 二次截图确认 |
+|---|---|---|---|
+| 1 | 1440×900 下配置区内容溢出，「附加参数」文本域被底栏截断，需滚动才能看到 | 收紧 config 头部/滚动区/字段间距；预设标签与 chips 同一行；≤12 字短 hint（「一行一个」）内联到标签行；文本域固定 54px（附加 46px）；复测 config scrollHeight == clientHeight（1440 下 681/681，无滚动） | `lavender-review-before-layout.png` → `lavender-after-main.png`（1440 完整显示） |
+| 2 | 960×600 下工作目录 `~/ctf/evidence` 被输入框裁成 `~/ctf/eviden`，目标框也偏挤 | ≤1040px 将 `.cwd-field` 固定为 186px、缩小输入字号 10.5px；基础宽度 max 240px；960 下 XML/URL 与 cwd 均完整可见 | `lavender-review-before-cwd.png` → `lavender-after-960x600.png` |
+| 3 | 后端追加的 `\n[退出码 0] done · 耗时 …s` 在逐行渲染中显示为「空行号 29 + 下方无编号状态行」 | 渲染时去掉行首换行（复制/导出仍保留原文），行号归属状态行，并用 `.term-sep` 增加 7px 上间距；实测最后一行 `no=29` + `txt=[退出码 0] done · 耗时 0.0s` | `lavender-review-before-statusline.png` → `lavender-after-main.png`、`lavender-after-find.png` |
+| 4 | 初始/未填目标时 URL 输入占位符直接显示模板变量 `{{TARGET}}` | 仅显示层把 `{{TARGET}}` 替换为 `http://target:8080`、`{{ROOT}}` 替换为「仓库根目录」；`preview()` 与后端拼装规则未改 | DOM 实测初始化占位符为 `http://target:8080`（`lavender-after-960x600.png` 可见目标框提示） |
+| 5 | 「终端行高」滑杆 step=0.05 把默认 1.78 吸附成 1.8，标签 1.78 与滑块/读数不一致 | step 改 0.01，`--pct` 随 `syncSettingsUI` 与 input 同步；设置态读取 value 1.78、label 1.78、pct 68.6% | `lavender-after-settings.png` |
+| 6 | 错误态下长 cwd（`/no/such/dir/ctf`）在顶栏被裁切 | `.cwd-field` 基础宽度提升为 flex 220px / max 240px，小窗固定 186px；长路径在同宽错误截图中完整显示 | `lavender-after-error.png` |
+
+补充验证：行号 DOM 改造后重新测试查找/复制/导出/换行/跟底/回到底部/清空/丢弃 4050 行输出，全部通过；复制内容不含行号，导出由后端写原始日志；`node --check web/app.js` 通过。
+
+### 实际执行的检查（本轮最终状态）
+
+- `node --check web/app.js`：OK
+- `cargo fmt --all -- --check`：OK
+- `cargo clippy --workspace --all-targets -- -D warnings`：`No issues found`
+- `cargo test --workspace`：64 passed（8 suites）
+- `cargo build --release`：通过
+- `python3 selftest/smoke.py --ci`：2/2 通过
+- Firefox 真实后端交互：curl/shell 流式输出、多目标多标签输出隔离、停止单任务/停止全部确认（取消与确认）、exit 3 失败态、无效 cwd 400 Toast、历史 50→100 分页 + 搜索 + 回放、查找 5 匹配 + Enter/Shift+Enter/Esc、复制命令/输出（不含行号）、导出到磁盘、清空确认（取消/确认）、收藏/最近/分类折叠/侧栏折叠（含刷新持久化）、设置各分组即时生效 + 刷新恢复 + 重置、行号开关、换行关闭横向滚动、自动滚动暂停/回到底部、4050 行丢行测试、CyberChef vendor 缺失降级、960/1024/1280/1366/1440/1920 无横向溢出、键盘 Ctrl+Enter/Ctrl+K/Ctrl+F/Esc。
+- 静态检查：`web/style.css` `:root` 之外无裸 hex/rgba；无外链/CDN/网络字体；`web/app.js` 仍为单个 classic script，无构建步骤。
+
+### 仍无法截图 / 未验证项（如实说明）
+
+- **`LXGW WenKai` 真实字体**：本机未安装，A 稿与截图显示 `Noto Serif CJK SC` 回退；实际用户安装文楷后标题会更接近手写/笔记本气质，需在目标机复看字重与行宽。
+- **hover / active 动态截图**：验证了 `:focus-visible` 计算样式、disabled opacity、输入 focus 环与 token 对照，未逐张截取鼠标 hover 过程图。
+- **Tauri WebKitGTK 交互态**：Tauri 仅实拍窗口加载、真实输入目标运行 curl、单实例锁与关窗清理；hover/tooltip/range 绘制与动画在 Firefox 验证，WebKitGTK 视觉差异未逐项截图。
+- **中文 IME 候选框**：headless Firefox 无输入法，仅验证文本渲染与布局。
+- **真实 CyberChef iframe 内容**：vendor 未拉取，仅截图并验证了缺失降级态；拉取真实 vendor 后的 iframe 加载与样式仍沿用既有路径，未截图。
+- **1920×1080 与 1024×640 改后截图**：本轮校验了 1920 无横向溢出（终端 826px）并保存了 1024 改后图；1920 未单存截图。
+- **长时间人因与动效观感**：靠实测对比度、静态截图与交互脚本；未做长时间阅读/录屏评审。

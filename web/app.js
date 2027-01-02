@@ -58,11 +58,12 @@ const DEFAULT_PREFS = {
   collapsedCats: {},           // { categoryId: true }
   favorites: [],               // tool ids
   recents: [],                 // tool ids (max 6)
-  termFontSize: 12.5,
-  termLineHeight: 1.6,
+  termFontSize: 12,
+  termLineHeight: 1.78,
   termFont: 'jetbrains',       // jetbrains | system
   wrap: true,
   follow: true,
+  lineNumbers: true,
   rememberCwd: false,
   lastCwd: '',
   rememberTool: true,
@@ -84,13 +85,14 @@ function loadPrefs() {
     if (!Array.isArray(out.recents)) out.recents = [];
     if (!out.collapsedCats || typeof out.collapsedCats !== 'object') out.collapsedCats = {};
     out.termFontSize = Number(out.termFontSize);
-    if (!isFinite(out.termFontSize)) out.termFontSize = 12.5;
+    if (!isFinite(out.termFontSize)) out.termFontSize = 12;
     out.termFontSize = Math.max(11, Math.min(18, out.termFontSize));
     out.termLineHeight = Number(out.termLineHeight);
-    if (!isFinite(out.termLineHeight)) out.termLineHeight = 1.6;
+    if (!isFinite(out.termLineHeight)) out.termLineHeight = 1.78;
     out.termLineHeight = Math.max(1.3, Math.min(2, out.termLineHeight));
     out.wrap = out.wrap !== false;
     out.follow = out.follow !== false;
+    out.lineNumbers = out.lineNumbers !== false;
     out.sidebarCollapsed = !!out.sidebarCollapsed;
     out.reduceMotion = !!out.reduceMotion;
     out.rememberCwd = !!out.rememberCwd;
@@ -231,6 +233,7 @@ function applyPrefs() {
   const f = $('follow'); if (f) f.checked = !!p.follow;
   const w = $('wrap'); if (w) w.checked = !!p.wrap;
   const out = $('out'); if (out) out.classList.toggle('nowrap', !p.wrap);
+  document.body.classList.toggle('no-line-numbers', p.lineNumbers === false);
 }
 const sidebarCollapsed = () => {
   if (window.innerWidth < 1100) return S.smallOverride === null ? true : S.smallOverride;
@@ -543,7 +546,9 @@ function selectTool(id, opts = {}) {
   $('toolIcon').innerHTML = svg(toolIconName(t));
   $('tName').textContent = t.name;
   $('tDesc').textContent = t.desc || '';
-  $('crumbTool').textContent = catLabel ? `${catLabel} / ${t.name}` : t.name;
+  $('crumbTool').innerHTML = catLabel
+    ? `<span class="crumb-cat">${escapeHtml(catLabel)}</span><span class="sep">/</span><span class="crumb-tool">${escapeHtml(t.name)}</span>`
+    : `<span class="crumb-tool">${escapeHtml(t.name)}</span>`;
   document.title = `${t.name} · ${S.app.title || 'CTF Toolkit'}`;
   updateFavBtn();
 
@@ -744,8 +749,10 @@ function fieldEl(tool, f, i) {
   }
 
   const lab = el('label');
+  const hintInline = !!f.hint && f.kind !== 'bool' && f.hint.length <= 12;
   if (f.flag) lab.appendChild(el('span', 'fl', f.flag));
   lab.appendChild(el('span', '', f.label));
+  if (hintInline) lab.appendChild(el('span', 'hint hint-inline', f.hint));
   lab.appendChild(el('span', f.req ? 'badge-req' : 'badge-opt', f.req ? '必填' : '可选'));
   d.appendChild(lab);
 
@@ -773,7 +780,7 @@ function fieldEl(tool, f, i) {
     input.autocomplete = 'off';
     input.spellcheck = false;
   }
-  input.placeholder = f.ph || '';
+  input.placeholder = String(f.ph || '').replaceAll('{{TARGET}}', 'http://target:8080').replaceAll('{{ROOT}}', '仓库根目录');
   input.value = f.default || '';
   input.dataset.idx = i;
   input.addEventListener('input', (e) => {
@@ -782,7 +789,7 @@ function fieldEl(tool, f, i) {
   });
   input.addEventListener('change', preview);
   d.appendChild(input);
-  if (f.hint) d.appendChild(el('span', 'hint', f.hint));
+  if (f.hint && !hintInline) d.appendChild(el('span', 'hint', f.hint));
   return d;
 }
 
@@ -950,6 +957,7 @@ function renderTabs() {
     tab.appendChild(ic);
     tab.appendChild(el('span', 'tname', r.name));
     tab.appendChild(el('span', 'tid', '#' + r.id.slice(0, 4)));
+    tab.appendChild(el('span', 'tstate', statusLabel(r.status)));
     const metaText = elapsedText(r);
     const meta = el('span', 'tmeta' + (metaText ? '' : ' hidden'), metaText);
     tab.appendChild(meta);
@@ -978,6 +986,8 @@ function updateTabElapsed(r) {
       }
       const d = tab.querySelector('.tdot');
       if (d) d.className = 'tdot ' + r.status;
+      const st = tab.querySelector('.tstate');
+      if (st) st.textContent = statusLabel(r.status);
       return;
     }
   }
@@ -998,6 +1008,7 @@ function closeTab(id) {
       $('out').textContent = '';
       $('stat').textContent = '';
       $('stat').className = 'stat muted';
+      $('termEnd').classList.add('hidden');
       $('stopBtn').disabled = true;
       $('lines').textContent = '';
       $('findCount').textContent = S.find ? '无输出' : '';
@@ -1049,11 +1060,12 @@ function syncRunbar(r) {
   if (r && r.status === 'done') cls.push('stat-ok');
   else if (r && ['failed', 'error', 'killed'].includes(r.status)) cls.push('stat-err');
   $('stat').className = cls.join(' ');
+  $('termEnd').classList.toggle('hidden', !(r && r.status !== 'running'));
 }
 
 function updatePill() {
   const n = [...S.runs.values()].filter(r => r.status === 'running').length;
-  $('running').textContent = `● ${n} 运行中`;
+  $('running').textContent = `${n} 个任务运行中`;
   $('running').classList.toggle('hidden', n === 0);
   $('stopAllBtn').disabled = n === 0;
 }
@@ -1089,58 +1101,95 @@ async function clearOut() {
   toast('已清空当前输出', 'info', 1800);
 }
 
-function buildOutFragment(lines, leadingNewline) {
-  const frag = document.createDocumentFragment();
-  let buf = [];
-  let started = !!leadingNewline;
-  const flush = () => {
-    if (!buf.length) return;
-    const s = buf.join('\n');
-    if (started) frag.appendChild(document.createTextNode('\n'));
-    frag.appendChild(document.createTextNode(s));
-    started = true;
-    buf = [];
-  };
-  const pushSpecial = (line, cls) => {
-    flush();
-    if (started) frag.appendChild(document.createTextNode('\n'));
-    const sp = document.createElement('span');
-    sp.className = cls;
-    sp.textContent = line;
-    frag.appendChild(sp);
-    started = true;
-  };
-  for (const line of lines) {
-    if (line.startsWith('✗')) pushSpecial(line, 'ln-err');
-    else if (line.startsWith('✓')) pushSpecial(line, 'ln-ok');
-    else buf.push(line);
+function highlightTermLine(line, find) {
+  const escaped = escapeHtml(line);
+  if (!find) return escaped;
+  const re = new RegExp(escapeRegExp(escapeHtml(find)), 'gi');
+  return escaped.replace(re, m => '<mark>' + m + '</mark>');
+}
+
+/* 轻量柔和语法着色：HTTP 状态/响应头/JSON 字符串与数字；DOM 文本节点构造，安全 */
+function appendTermSyntax(txt, line) {
+  let m = line.match(/^(HTTP\/\d(?:\.\d)?)(\s+)(\d{3}.*)$/);
+  if (m) {
+    const proto = document.createElement('span');
+    proto.className = 't-muted';
+    proto.textContent = m[1];
+    const code = document.createElement('span');
+    code.className = m[3].startsWith('2') ? 't-green' : (m[3].startsWith('3') ? 't-accent' : 't-rose');
+    code.textContent = m[3];
+    txt.appendChild(proto);
+    txt.appendChild(document.createTextNode(m[2]));
+    txt.appendChild(code);
+    return;
   }
-  flush();
-  return frag;
+  m = line.match(/^([A-Za-z][A-Za-z0-9-]*)(:)(\s*)(.*)$/);
+  if (m && !line.trimStart().startsWith('"')) {
+    const name = document.createElement('span');
+    name.className = 't-muted';
+    name.textContent = m[1] + m[2];
+    txt.appendChild(name);
+    if (m[3]) txt.appendChild(document.createTextNode(m[3]));
+    txt.appendChild(document.createTextNode(m[4]));
+    return;
+  }
+  const re = /"(?:\\.|[^"\\])*"|\b-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b|\b(?:true|false|null)\b/g;
+  let last = 0, matched = false;
+  while ((m = re.exec(line))) {
+    matched = true;
+    if (m.index > last) txt.appendChild(document.createTextNode(line.slice(last, m.index)));
+    const sp = document.createElement('span');
+    const tok = m[0];
+    if (tok.startsWith('"')) {
+      sp.className = /^\s*:/.test(line.slice(re.lastIndex)) ? 't-key' : 't-rose';
+    } else {
+      sp.className = 't-accent';
+    }
+    sp.textContent = tok;
+    txt.appendChild(sp);
+    last = re.lastIndex;
+  }
+  if (!matched) { txt.textContent = line; return; }
+  if (last < line.length) txt.appendChild(document.createTextNode(line.slice(last)));
+}
+
+/* 每个逻辑行一个 .term-line：行号独立于 #out 文本，复制/导出仍走 r.lines，不受行号影响 */
+function buildTermRow(line, num, find) {
+  const row = document.createElement('div');
+  row.className = 'term-line';
+  const no = document.createElement('span');
+  no.className = 'no';
+  no.setAttribute('aria-hidden', 'true');
+  if (num != null) no.textContent = String(num).padStart(2, '0');
+  row.appendChild(no);
+  const txt = document.createElement('span');
+  txt.className = 'txt';
+  const display = num == null ? line : line.replace(/^\n+/, '');
+  if (num != null && display !== line) row.classList.add('term-sep');
+  if (num == null) {
+    row.classList.add('out-note-line');
+    txt.classList.add('out-note');
+  } else if (display.startsWith('✗')) {
+    txt.classList.add('ln-err');
+  } else if (display.startsWith('✓')) {
+    txt.classList.add('ln-ok');
+  }
+  if (find) txt.innerHTML = highlightTermLine(display, find);
+  else if (num == null || txt.classList.contains('ln-err') || txt.classList.contains('ln-ok')) txt.textContent = display;
+  else appendTermSyntax(txt, display);
+  row.appendChild(txt);
+  return row;
 }
 
 function renderOut(r) {
   const pre = $('out');
   const note = r.dropped ? `… 前面 ${r.dropped} 行未显示（完整日志见导出文件）…` : '';
-  if (S.find) {
-    const text = (note ? note + '\n' : '') + r.lines.join('\n');
-    // 查找高亮：先转义再包 <mark>，安全地做 innerHTML
-    const escFind = escapeHtml(S.find);
-    const re = new RegExp(escapeRegExp(escFind), 'gi');
-    pre.innerHTML = escapeHtml(text).replace(re, m => '<mark>' + m + '</mark>');
-    applyFindHighlight();
-  } else {
-    const frag = document.createDocumentFragment();
-    if (note) {
-      const n = document.createElement('span');
-      n.className = 'out-note';
-      n.textContent = note + '\n';
-      frag.appendChild(n);
-    }
-    frag.appendChild(buildOutFragment(r.lines, false));
-    pre.replaceChildren(frag);
-    $('findCount').textContent = '';
-  }
+  const frag = document.createDocumentFragment();
+  if (note) frag.appendChild(buildTermRow(note, null, S.find));
+  r.lines.forEach((line, i) => frag.appendChild(buildTermRow(line, r.dropped + i + 1, S.find)));
+  pre.replaceChildren(frag);
+  if (S.find) applyFindHighlight();
+  else $('findCount').textContent = '';
   view.id = r.id; view.rendered = r.lines.length; view.dropped = r.dropped;
   updateLines(r);
   maybeScroll();
@@ -1152,7 +1201,9 @@ function appendOut(r) {
   const pre = $('out');
   const fresh = r.lines.slice(view.rendered);
   if (!fresh.length) return;
-  pre.appendChild(buildOutFragment(fresh, view.rendered > 0));
+  const frag = document.createDocumentFragment();
+  fresh.forEach((line, i) => frag.appendChild(buildTermRow(line, r.dropped + view.rendered + i + 1, '')));
+  pre.appendChild(frag);
   view.rendered = r.lines.length;
   updateLines(r);
   maybeScroll();
@@ -1190,6 +1241,7 @@ function openFind() {
   if (isChef()) return;
   S.findOpen = true;
   $('findbar').classList.remove('hidden');
+  $('findToggle').classList.add('is-on');
   $('find').focus();
   $('find').select();
 }
@@ -1205,6 +1257,7 @@ function clearFindOnly() {
 function closeFind() {
   S.findOpen = false;
   $('findbar').classList.add('hidden');
+  $('findToggle').classList.remove('is-on');
   clearFindOnly();
   $('find').blur();
 }
@@ -1439,8 +1492,13 @@ function syncSettingsUI() {
   val('setTermFont', p.termFont);
   chk('setFollow', p.follow);
   chk('setWrap', p.wrap);
+  chk('setLineNumbers', p.lineNumbers !== false);
   chk('setRememberCwd', p.rememberCwd);
   chk('setRememberTool', p.rememberTool);
+  const fs = $('setTermFontSize');
+  if (fs) fs.style.setProperty('--pct', Math.max(0, Math.min(100, ((Number(p.termFontSize) - 11) / 7) * 100)).toFixed(1) + '%');
+  const lh = $('setTermLineHeight');
+  if (lh) lh.style.setProperty('--pct', Math.max(0, Math.min(100, ((Number(p.termLineHeight) - 1.3) / 0.7) * 100)).toFixed(1) + '%');
   set('setFavCount', String(p.favorites.length));
   set('setRecentCount', String(p.recents.length));
   set('setHistCount', String(S.hist.length));
@@ -1477,14 +1535,16 @@ function bindSettingsControls() {
     applyPrefs(); savePrefs();
   });
   $('setTermFontSize').addEventListener('input', e => {
-    S.prefs.termFontSize = Math.max(11, Math.min(18, parseFloat(e.target.value) || 12.5));
+    S.prefs.termFontSize = Math.max(11, Math.min(18, parseFloat(e.target.value) || 12));
     applyPrefs(); savePrefs();
     $('setTermFontSizeVal').textContent = Number(S.prefs.termFontSize).toFixed(1) + 'px';
+    e.target.style.setProperty('--pct', Math.max(0, Math.min(100, ((S.prefs.termFontSize - 11) / 7) * 100)).toFixed(1) + '%');
   });
   $('setTermLineHeight').addEventListener('input', e => {
-    S.prefs.termLineHeight = Math.max(1.3, Math.min(2, parseFloat(e.target.value) || 1.6));
+    S.prefs.termLineHeight = Math.max(1.3, Math.min(2, parseFloat(e.target.value) || 1.78));
     applyPrefs(); savePrefs();
     $('setTermLineHeightVal').textContent = Number(S.prefs.termLineHeight).toFixed(2);
+    e.target.style.setProperty('--pct', Math.max(0, Math.min(100, ((S.prefs.termLineHeight - 1.3) / 0.7) * 100)).toFixed(1) + '%');
   });
   $('setTermFont').addEventListener('change', e => {
     S.prefs.termFont = e.target.value === 'system' ? 'system' : 'jetbrains';
@@ -1499,6 +1559,10 @@ function bindSettingsControls() {
     S.prefs.wrap = !!e.target.checked;
     applyPrefs(); savePrefs();
     $('outwrap').scrollLeft = 0;
+  });
+  $('setLineNumbers').addEventListener('change', e => {
+    S.prefs.lineNumbers = !!e.target.checked;
+    applyPrefs(); savePrefs();
   });
   $('setRememberCwd').addEventListener('change', e => {
     S.prefs.rememberCwd = !!e.target.checked;
